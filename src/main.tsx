@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react'
+import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {liveQuery} from 'dexie'
 import {change,db,due,initial,read,type Intent} from './local'
@@ -7,6 +7,12 @@ import '@fontsource/dm-sans/latin-400.css'
 import '@fontsource/dm-sans/latin-700.css'
 import '@fontsource/space-mono/latin-400.css'
 import './style.css'
+import type {Task,Completion} from './tasks'
+import {estimate} from './tasks'
+import type {Ledger} from './ledger'
+const Tasks=lazy(()=>import('./TaskPanel'))
+const Notebook=lazy(()=>import('./Notebook'))
+const Stats=lazy(()=>import('./Stats'))
 
 const views=['Home','Focus','Ambient']
 const route=()=>views.find(v=>v.toLowerCase()===location.hash.slice(1))??'Home'
@@ -23,7 +29,7 @@ function Modal({title,close,children}:{title:string,close:()=>void,children:Reac
 function Editor({config,save}:{config:Config,save:(c:Config)=>void}){
   const [draft,set]=useState(config)
   return <form onSubmit={e=>{e.preventDefault();save(draft)}}>
-    <label>Timer mode<select value={draft.mode} onChange={e=>set({...preset(e.target.value as Mode),priority:draft.priority})}>{Object.keys(defaults).map(m=><option key={m}>{m}</option>)}</select></label>
+    <label>Timer mode<select value={draft.mode} onChange={e=>set({...preset(e.target.value as Mode),priority:draft.priority})}>{Object.keys(defaults).filter(m=>m!=='ETA').map(m=><option key={m}>{m}</option>)}</select></label>
     {Object.entries(draft.minutes).map(([name,value])=><label key={name}>{name} minutes<input type="number" min="1" max="1440" step="1" required value={value||''} onChange={e=>set({...draft,minutes:{...draft.minutes,[name]:Number(e.target.value)}})}/></label>)}
     {draft.mode!=='Stopwatch'&&<label className="check"><input type="checkbox" checked={draft.auto} onChange={e=>set({...draft,auto:e.target.checked})}/>{draft.mode==='Countdown'?'Repeat countdown':'Start next phase automatically'}</label>}
     <label>Session priority<input maxLength={160} value={draft.priority} onChange={e=>set({...draft,priority:e.target.value})} placeholder="Optional"/></label>
@@ -31,11 +37,12 @@ function Editor({config,save}:{config:Config,save:(c:Config)=>void}){
 }
 function App(){
   const [w,setW]=useState(initial), [history,setHistory]=useState<Session[]>([]),[ready,setReady]=useState(false)
+  const [tasks,setTasks]=useState<Task[]>([]),[completions,setCompletions]=useState<Completion[]>([])
   const [view,setView]=useState(route),[now,setNow]=useState(Date.now),[panel,setPanel]=useState(''),[error,setError]=useState('')
   const quote=w.showQuote!==false
   useEffect(()=>{
-    const sub=liveQuery(()=>db.transaction('r',db.workspace,db.history,async()=>({w:await read(),h:await db.history.orderBy('ended').reverse().toArray()}))).subscribe({
-      next:x=>{setW(x.w);setHistory(x.h);setReady(true)},error:e=>setError(String(e))
+    const sub=liveQuery(()=>db.transaction('r',[db.workspace,db.history,db.tasks,db.completions],async()=>({w:await read(),h:await db.history.orderBy('ended').reverse().toArray(),tasks:await db.tasks.toArray(),facts:await db.completions.toArray()}))).subscribe({
+      next:x=>{setW(x.w);setHistory(x.h);setTasks(x.tasks);setCompletions(x.facts);setReady(true)},error:e=>setError(String(e))
     })
     const navigate=()=>setView(route()), tick=()=>setNow(Date.now())
     addEventListener('hashchange',navigate);document.addEventListener('visibilitychange',tick)
@@ -66,6 +73,12 @@ function App(){
   const close=()=>{setPanel('');if(w.recap)void send('done')}
   const date=new Date(now), hour=date.getHours()
   const metrics=recap?totals(recap):null
+  const zone=w.zone??history.at(-1)?.zone??Intl.DateTimeFormat().resolvedOptions().timeZone
+  const reportingDate=date.toLocaleDateString('en-CA',{timeZone:zone})
+  const ledger=useMemo<Ledger>(()=>({version:1,scoreVersion:1,asOf:Date.now(),zone,sessions:history,completions}),[history,completions,zone,reportingDate,panel])
+  const currentTask=tasks.find(t=>t.id===w.currentTask)
+  const continueConfig=recap?.config.mode==='ETA'&&(!currentTask||!estimate(currentTask,tasks))?w.config:recap?.config
+  const openRecap=useCallback((id:string)=>setPanel('recap/'+id),[])
   return <main className={'workspace '+view.toLowerCase()}>
     <div className="backdrop" aria-hidden="true"/>
     <header className="mast"><div className="brand"><img src="./mark.svg" alt=""/>procus</div>
@@ -79,7 +92,7 @@ function App(){
       <button className="primary" disabled={!ready} onClick={active?goFocus:play}>{active?'Return to focus':'Start focus'} <b aria-hidden="true">→</b></button>
     </>:<>
       <div className="eyebrow">{view==='Ambient'?'Ambient':mode} <span> / </span> {phase}</div>
-      <h1>{view==='Ambient'?'Stillwater Basin':config.priority||'Focus time'}</h1>
+      <h1>{view==='Ambient'?'Stillwater Basin':currentTask?.title||config.priority||'Focus time'}</h1>
       <div className="digits" role="timer" aria-label={phase+' timer'}>{mmss(time,mode==='Stopwatch')}</div>
       {view==='Focus'&&active&&Number.isFinite(duration(active))&&<progress aria-label="Phase progress" max={duration(active)} value={Math.min(duration(active),elapsed(active,now))}/>}
       <div className="actions"><button className="primary" disabled={!ready} onClick={play}>{playLabel}</button>
@@ -89,7 +102,7 @@ function App(){
     </>}
     </section>
     <footer><div className="scene"><div className="eyebrow">Current scene</div><strong>Stillwater Basin</strong></div>
-      <div className="dock"><button onClick={()=>setPanel('history')}>History</button><button onClick={()=>setPanel('help')}>Help</button></div>
+      <div className="dock">{['Tasks','Notebook','Stats','History','Help'].map(name=><button key={name} onClick={()=>setPanel(name.toLowerCase())}>{name}</button>)}</div>
       <nav aria-label="Workspace view">{views.map((v,i)=><a key={v} href={'#'+v.toLowerCase()} aria-current={view===v?'page':undefined}><span aria-hidden="true">{['⌂','◎','≈'][i]}</span>{v}</a>)}</nav>
     </footer>
     {error&&<div className="error" role="alert">{error} <button onClick={()=>location.reload()}>Retry</button></div>}
@@ -97,14 +110,16 @@ function App(){
       <p>{recap.config.mode} · {new Date(recap.started).toLocaleString()}</p>
       {recap.config.priority&&<h3>{recap.config.priority}</h3>}
       <dl>{[['Focus time',mmss(metrics.work,true)],['Break time',mmss(metrics.rest,true)],['Completed focus timers',metrics.completed],['Tasks checked',metrics.tasks],['Day streak',streak(history,recap.ended!,recap.zone)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      <p>Saved on this device</p><div className="actions">{!active&&<button className="primary" onClick={()=>{setPanel('');goFocus();void send('start',recap.config)}}>Continue</button>}<button onClick={close}>Done</button></div>
+      <p>Saved on this device</p><div className="actions">{!active&&<button className="primary" onClick={()=>{setPanel('');goFocus();void send('start',continueConfig)}}>Continue</button>}<button onClick={close}>Done</button></div>
     </Modal>:panel==='settings'?<Modal title="Timer settings" close={close}><Editor config={config} save={async c=>{await send('settings',c);close()}}/></Modal>
     :panel==='history'?<Modal title="Session history" close={close}>{history.length?history.map(s=><button className="history-row" key={s.id} onClick={()=>setPanel('recap/'+s.id)}>{s.config.priority||s.config.mode}<small>{new Date(s.started).toLocaleString()} · {mmss(totals(s).work,true)} focus</small></button>):<p>Your completed sessions will appear here.</p>}</Modal>
+    :['tasks','notebook','stats'].includes(panel)?<Modal title={{tasks:'Priorities',notebook:'Notebook',stats:'Statistics'}[panel]!} close={close}>
+      <Suspense fallback={<p>Loading local workspace…</p>}>{!ready?<p>Loading local history…</p>:panel==='tasks'?<Tasks tasks={tasks} w={w} history={history} now={now} startETA={()=>{void send('start',preset('ETA'));close();goFocus()}}/>:panel==='notebook'?<Notebook/>:<Stats ledger={ledger} open={openRecap}/>}</Suspense></Modal>
     :panel==='help'?<Modal title="Workspace help" close={close}>
       <p>Start from Home, or open Focus to choose a mode and priority. Reset saves partial time and prepares a fresh segment. Between phases, the session closes after 20 minutes of inactivity.</p>
       <h3>Keyboard</h3><p>Use Tab and Shift+Tab to move, Enter or Space to activate buttons, and Escape to close panels.</p>
       <label className="check"><input type="checkbox" checked={quote} onChange={()=>send('quote')}/>Show Home quote</label>
-      <h3>Local guest edition · 0.1.0</h3><p>Account entry, sync, task checklists, audio providers and shared rooms are unsupported in this edition.</p>
+      <h3>Local guest edition · 0.1.0</h3><p>Account entry, cross-device sync, audio providers and shared rooms are unsupported in this edition.</p>
       <p>Stillwater Basin and the Procus mark are original CC0 artwork. DM Sans and Space Mono use the SIL Open Font License.</p>
       <div className="links"><a href="./provenance.json" target="_blank" rel="noreferrer">Asset credits</a><a href="https://github.com/21Blix/procus/issues" target="_blank" rel="noreferrer">Feedback</a><a href="https://github.com/21Blix/procus/releases" target="_blank" rel="noreferrer">Releases</a></div>
     </Modal>:null}

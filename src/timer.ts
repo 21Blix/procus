@@ -1,4 +1,5 @@
 export const defaults = {
+  ETA: {Focus:25},
   Pomodoro: {Focus:25, 'Short break':5, 'Long break':15},
   Countdown: {Focus:25},
   Stopwatch: {},
@@ -8,9 +9,9 @@ export const defaults = {
 export type Mode = keyof typeof defaults
 export type Config = {mode:Mode, minutes:Record<string,number>, auto:boolean, priority:string}
 export const preset = (mode:Mode):Config => ({mode, minutes:{...defaults[mode]}, auto:false, priority:''})
-export type Span = {from:number,to:number}
+export type Span = {from:number,to:number,taskId?:string|null}
 export type Segment = {id:string,phase:string,spans:Span[],completed:boolean}
-export type Session = {id:string, config:Config, zone:string, started:number, ended:number|null, segments:Segment[], anchor:number|null, idle:number|null, tasksChecked:string[]}
+export type Session = {id:string, config:Config, zone:string, started:number, ended:number|null, segments:Segment[], anchor:number|null, idle:number|null, tasksChecked:string[],taskId?:string|null}
 export type Clock = {now:()=>number}
 export const clock:Clock = {now:()=>Date.now()}
 export const IDLE = 20*60_000
@@ -26,15 +27,20 @@ function append(s:Session,phase:string) {
 export function start(config:Config, now:number, id=crypto.randomUUID() as string, zone=Intl.DateTimeFormat().resolvedOptions().timeZone):Session {
   for(const phase of Object.keys(defaults[config.mode])) {
     const n=config.minutes[phase]
-    if(!Number.isInteger(n)||n<1||n>1440) throw Error('Choose a duration from 1 to 1440 whole minutes.')
+    if(!Number.isSafeInteger(n)||n<1||(config.mode!=='ETA'&&n>1440)) throw Error('Choose a valid duration in whole minutes.')
   }
   const s:Session={id,config:structuredClone(config),zone,started:now,ended:null,segments:[],anchor:now,idle:null,tasksChecked:[]}
   append(s,'Focus')
   return s
 }
 function close(s:Session,now:number) {
-  if(s.anchor!==null && now>s.anchor) current(s).spans.push({from:s.anchor,to:now})
+  if(s.anchor!==null && now>s.anchor) current(s).spans.push({from:s.anchor,to:now,taskId:current(s).phase==='Focus'?s.taskId:null})
   s.anchor=null
+}
+export function attribute(s:Session,id:string|null,now:number){
+  if(s.taskId===id)return
+  if(s.anchor!==null){close(s,now);s.anchor=now}
+  s.taskId=id
 }
 function nextPhase(s:Session) {
   if(current(s).phase!=='Focus') return 'Focus'
@@ -50,7 +56,7 @@ export function reconcile(s:Session, now:number) {
     const boundary=s.anchor+duration(s)-spanTime(current(s))
     close(s,boundary)
     current(s).completed=true
-    if(s.config.mode==='Countdown'&&!s.config.auto){s.ended=boundary;return}
+    if((s.config.mode==='Countdown'&&!s.config.auto)||s.config.mode==='ETA'){s.ended=boundary;return}
     append(s,nextPhase(s))
     if(s.config.auto) s.anchor=boundary
     else s.idle=boundary+IDLE

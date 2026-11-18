@@ -1,10 +1,26 @@
 import Dexie,{type Table} from 'dexie'
+import {estimate,type Task,type Completion} from './tasks'
+import type {Note} from './note-model'
 import {clock,command,current,duration,elapsed,IDLE,preset,reconcile,start,type Clock,type Command,type Config,type Session} from './timer'
-type Workspace={key:string,revision:number,active:Session|null, recap:string|null, config:Config, showQuote?:boolean}
+export type Workspace={key:string,revision:number,active:Session|null, recap:string|null, config:Config, showQuote?:boolean,currentTask?:string|null,zone?:string,celebrate?:boolean}
 class Local extends Dexie{
   workspace!:Table<Workspace,string>
   history!:Table<Session,string>
-  constructor(){super('procus.guest');this.version(1).stores({workspace:'key',history:'id,ended'})}
+  tasks!:Table<Task,string>
+  completions!:Table<Completion,string>
+  notes!:Table<Note,string>
+  constructor(){
+    super('procus.guest')
+    this.version(1).stores({workspace:'key',history:'id,ended'})
+    this.version(2).stores({tasks:'id,parent',completions:'id,&taskId',notes:'id'}).upgrade(async tx=>{
+      const w:Workspace|undefined=await tx.table('workspace').get('guest')
+      if(w){
+        const last:Session|undefined=await tx.table('history').orderBy('ended').last()
+        w.zone=w.active?.zone??last?.zone??Intl.DateTimeFormat().resolvedOptions().timeZone
+        await tx.table('workspace').put(w)
+      }
+    })
+  }
 }
 export const db=new Local()
 export const initial=():Workspace=>({key:'guest',revision:0,active:null,recap:null,config:preset('Pomodoro')})
@@ -17,7 +33,7 @@ export function due(s:Session,now:number){
 // readwrite transactions even on browsers without Web Locks.
 export async function change(expected:number,intent:Intent,config?:Config,phase?:string,time:Clock=clock){
   const now=time.now()
-  const commit=()=>db.transaction('rw',db.workspace,db.history,async()=>{
+  const commit=()=>db.transaction('rw',db.workspace,db.history,db.tasks,async()=>{
     const w=await read()
     if(w.revision!==expected)return
     if(w.active && due(w.active,now))reconcile(w.active,now)
@@ -29,8 +45,18 @@ export async function change(expected:number,intent:Intent,config?:Config,phase?
     else if(intent==='quote')w.showQuote=w.showQuote===false
     else if(intent==='done')w.recap=null
     else if(intent==='start'&&!w.active){
-      w.active=start(config??w.config,now)
-      w.config=w.active.config
+      let selected=config??w.config
+      const task=w.currentTask?await db.tasks.get(w.currentTask):null
+      if(selected.mode==='ETA'){
+        const minutes=task?estimate(task,await db.tasks.toArray()):0
+        if(!minutes)throw Error('Choose an open priority with an estimate.')
+        selected={...preset('ETA'),minutes:{Focus:minutes},priority:task!.title}
+      }
+      w.zone??=Intl.DateTimeFormat().resolvedOptions().timeZone
+      w.active=start(selected,now,crypto.randomUUID(),w.zone)
+      w.active.taskId=task?.id??null
+      if(task)w.active.config.priority=task.title
+      if(selected.mode!=='ETA')w.config=selected
       w.recap=null
     }else if(w.active && intent==='activity'){
       if(w.active.idle===null)return

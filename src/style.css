@@ -22,3 +22,30 @@ dl div,.history-row{border-bottom:1px solid #425467;padding:12px 0;display:flex;
 @media(max-width:680px){footer{justify-content:center;gap:12px}.scene{flex:1}.dock{margin-left:auto}nav{width:100%;justify-content:space-around}nav a{padding-inline:10px}.quote{align-self:center;margin:20px 0 0}.center{padding:44px 0}.device{padding-inline:12px}.ambient .center{margin-bottom:24px}.brand{font-size:25px}}
 @media(max-height:500px){.center{padding:16px 0}.digits{font-size:52px}.quote{display:none}}
 @media(forced-colors:active){nav a[aria-current]{outline:2px solid Highlight}}
+
+.dock,.formatting,.filters,.task-actions{display:flex;flex-wrap:wrap;gap:4px}
+dialog:has(.metric-grid){width:min(800px,calc(100% - 24px))}
+dialog:has(.note-body){width:min(580px,calc(100% - 24px))}
+dialog>header{position:sticky;top:-24px;background:#142032;z-index:1;padding-block:8px}
+.task-list{list-style:none;padding:0}.task-list .task-list{margin-left:10px;border-left:2px solid #476577;padding-left:8px}
+.task-list li{border-top:1px solid #425467;padding-block:8px}
+.task-head,.add-task,.axis{display:flex;align-items:center;gap:8px}
+.add-task input{min-width:0;flex:1}.task-head input{width:24px}.task-title{flex:1;text-align:left;overflow-wrap:anywhere}
+.task-title.Teal{border-left:5px solid #70e1ca}.task-title.Amber{border-left:5px solid #ffd185}.task-title.Rose{border-left:5px solid #ffadaf}.task-title.Lavender{border-left:5px solid #c9acff}
+summary{min-height:44px;padding:12px 0;cursor:pointer}.task-actions button,.formatting button{font-size:14px;padding:6px 10px}
+.celebration{color:#70e1ca;animation:celebrate 2s ease-out}.celebration::before{content:'✦  ·  ✦  ·  ✦';display:block;color:#ffd185}
+@keyframes celebrate{from{transform:translateY(6px);opacity:.4}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.celebration{animation:none}.celebration::before{display:none}}
+.formatting button[aria-pressed=true]{background:#70e1ca;color:#09211e}.note-body{margin-top:12px}
+.ProseMirror{min-height:160px;overflow-wrap:anywhere;padding:14px;background:#0c1420;border-radius:10px}.ProseMirror h1{font-size:28px}.ProseMirror blockquote{border-left:3px solid #70e1ca;padding-left:12px}.ProseMirror ul[data-type=taskList]{list-style:none;padding-left:12px}.ProseMirror li[data-type=taskItem]{display:flex;align-items:flex-start;gap:8px}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.metric-grid div{display:grid;padding:12px;border-radius:10px;background:#1e2d42}.metric-grid dt{font-size:13px;color:#c5d8df}.metric-grid dd{font-size:18px}
+.heat-scroll{overflow-x:auto;padding:5px}.heatmap{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,22px);grid-auto-columns:22px;gap:3px;width:max-content}
+.heatmap button{padding:0;min-height:0;border-radius:3px;border:1px solid #647a8a}.heatmap button[aria-pressed=true]{outline:2px solid #ffe49c}
+.bin0{background:#233349}.bin1{background:#235868}.bin2{background:#277c82}.bin3{background:#48a79f}.bin4{background:#78dfbf}
+figure{margin:12px 0}.plot{display:grid;gap:2px}.plot svg{width:100%;height:100px;border-left:1px solid #667c94;border-bottom:1px solid #667c94;fill:#70e1ca}.axis{justify-content:space-between}
+dialog table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 3px;text-align:left;border-bottom:1px solid #425467}.filters{gap:12px}
+@media(max-width:680px){.dock{max-width:100%;margin:0;justify-content:center}.dock button{padding-inline:9px}.scene{flex-basis:100%}dialog{padding:16px}dialog>header{top:-16px}}
+.celebration{position:relative}.celebration::before{display:none}.confetti{position:absolute;inset:0;pointer-events:none}.confetti i{position:absolute;width:5px;height:9px;animation:fall 1.3s both}
+@keyframes fall{from{transform:translateY(-32px) rotate(-50deg);opacity:0}30%{opacity:1}to{transform:translateY(16px) rotate(180deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}}
+@media(pointer:coarse){.heatmap{grid-template-rows:repeat(7,44px);grid-auto-columns:44px}}

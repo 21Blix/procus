@@ -1,10 +1,12 @@
 {
  "assets":[
+ {"title":"Final-priority confetti","creator":"Procus project","source":"src/TaskPanel.tsx and src/style.css","license":"CC0-1.0","terms":"https://creativecommons.org/publicdomain/zero/1.0/"},
  {"text":"Make room for one clear thought.","creator":"Procus project","source":"src/main.tsx","license":"CC0-1.0","terms":"https://creativecommons.org/publicdomain/zero/1.0/"},
  {"files":["stillwater.svg"],"title":"Stillwater Basin","creator":"Procus project","source":"scripts/scene.mjs","license":"CC0-1.0","terms":"https://creativecommons.org/publicdomain/zero/1.0/"},
  {"files":["mark.svg"],"title":"Procus ridge mark","creator":"Procus project","source":"original SVG path in public/mark.svg","license":"CC0-1.0","terms":"https://creativecommons.org/publicdomain/zero/1.0/"},
  {"files":["DM Sans latin 400 and 700"],"source":"@fontsource/dm-sans","license":"OFL-1.1","notice":"licenses/DM-Sans.txt"},
  {"files":["Space Mono latin 400"],"source":"@fontsource/space-mono","license":"OFL-1.1","notice":"licenses/Space-Mono.txt"}
  ],
- "dedication":"The Procus project dedicates its original scene, mark and Home quote to the public domain under CC0 1.0."
+ "codeNotices":"licenses/bundled-code.md (generated in the production build)",
+ "dedication":"The Procus project dedicates its original scene, mark, Home quote and CSS confetti to the public domain under CC0 1.0."
 }
