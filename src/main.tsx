@@ -1,0 +1,114 @@
+import React,{useEffect,useRef,useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import {liveQuery} from 'dexie'
+import {change,db,due,initial,read,type Intent} from './local'
+import {current,defaults,duration,elapsed,phases,preset,remaining,streak,totals,type Config,type Mode,type Session} from './timer'
+import '@fontsource/dm-sans/latin-400.css'
+import '@fontsource/dm-sans/latin-700.css'
+import '@fontsource/space-mono/latin-400.css'
+import './style.css'
+
+const views=['Home','Focus','Ambient']
+const route=()=>views.find(v=>v.toLowerCase()===location.hash.slice(1))??'Home'
+const mmss=(ms:number,up=false)=>{
+  const seconds=(up?Math.floor:Math.ceil)(Math.max(0,ms)/1000)
+  return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
+}
+function Modal({title,close,children}:{title:string,close:()=>void,children:React.ReactNode}){
+  const ref=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{const el=ref.current!;el.showModal();return()=>el.close()},[])
+  return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close()}}>
+    <header><h2 id="dialog-title">{title}</h2><button aria-label="Close dialog" onClick={close}>×</button></header>{children}</dialog>
+}
+function Editor({config,save}:{config:Config,save:(c:Config)=>void}){
+  const [draft,set]=useState(config)
+  return <form onSubmit={e=>{e.preventDefault();save(draft)}}>
+    <label>Timer mode<select value={draft.mode} onChange={e=>set({...preset(e.target.value as Mode),priority:draft.priority})}>{Object.keys(defaults).map(m=><option key={m}>{m}</option>)}</select></label>
+    {Object.entries(draft.minutes).map(([name,value])=><label key={name}>{name} minutes<input type="number" min="1" max="1440" step="1" required value={value||''} onChange={e=>set({...draft,minutes:{...draft.minutes,[name]:Number(e.target.value)}})}/></label>)}
+    {draft.mode!=='Stopwatch'&&<label className="check"><input type="checkbox" checked={draft.auto} onChange={e=>set({...draft,auto:e.target.checked})}/>{draft.mode==='Countdown'?'Repeat countdown':'Start next phase automatically'}</label>}
+    <label>Session priority<input maxLength={160} value={draft.priority} onChange={e=>set({...draft,priority:e.target.value})} placeholder="Optional"/></label>
+    <button className="primary">Apply settings</button></form>
+}
+function App(){
+  const [w,setW]=useState(initial), [history,setHistory]=useState<Session[]>([]),[ready,setReady]=useState(false)
+  const [view,setView]=useState(route),[now,setNow]=useState(Date.now),[panel,setPanel]=useState(''),[error,setError]=useState('')
+  const quote=w.showQuote!==false
+  useEffect(()=>{
+    const sub=liveQuery(()=>db.transaction('r',db.workspace,db.history,async()=>({w:await read(),h:await db.history.orderBy('ended').reverse().toArray()}))).subscribe({
+      next:x=>{setW(x.w);setHistory(x.h);setReady(true)},error:e=>setError(String(e))
+    })
+    const navigate=()=>setView(route()), tick=()=>setNow(Date.now())
+    addEventListener('hashchange',navigate);document.addEventListener('visibilitychange',tick)
+    const id=setInterval(tick,250)
+    return()=>{sub.unsubscribe();removeEventListener('hashchange',navigate);document.removeEventListener('visibilitychange',tick);clearInterval(id)}
+  },[])
+  const active=w.active, config=active?.config??w.config
+  const send=(intent:Intent,c?:Config,phase?:string)=>change(w.revision,intent,c,phase).catch(e=>setError(String(e)))
+  const deadline=!!active&&due(active,now)
+  useEffect(()=>{if(deadline)void send('tick')},[deadline,w.revision])
+  useEffect(()=>{
+    if(active?.idle==null)return
+    let last=0
+    const activity=(event:Event)=>{
+      if(event.target instanceof Element && event.target.closest('button,a,input,select'))return
+      if(Date.now()-last>=5000){last=Date.now();void send('activity')}
+    }
+    document.addEventListener('keydown',activity);document.addEventListener('pointerup',activity)
+    return()=>{document.removeEventListener('keydown',activity);document.removeEventListener('pointerup',activity)}
+  },[active?.idle,w.revision])
+  const mode=config.mode, phase=active?current(active).phase:'Focus'
+  const time=active?(mode==='Stopwatch'?elapsed(active,now):remaining(active,now)):(config.minutes.Focus??0)*60000
+  const goFocus=()=>{location.hash='focus'}
+  const play=()=>{if(active)void send(active.anchor===null?'resume':'pause');else{void send('start',config);goFocus()}}
+  const playLabel=active?(active.anchor!==null?'Pause':active.idle===null?'Resume':'Start phase'):'Start focus'
+  const recapId=panel.startsWith('recap/')?panel.slice(6):w.recap
+  const recap=history.find(s=>s.id===recapId)
+  const close=()=>{setPanel('');if(w.recap)void send('done')}
+  const date=new Date(now), hour=date.getHours()
+  const metrics=recap?totals(recap):null
+  return <main className={'workspace '+view.toLowerCase()}>
+    <div className="backdrop" aria-hidden="true"/>
+    <header className="mast"><div className="brand"><img src="./mark.svg" alt=""/>procus</div>
+    <button className="device" onClick={()=>setPanel('help')}><i/>Guest workspace <span>·</span> Local</button></header>
+    {view==='Home'&&quote&&<aside className="quote">“Make room for one clear thought.”</aside>}
+    <section className="center" aria-label={view+' workspace'}>
+    {view==='Home'?<>
+      <div className="eyebrow">{date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div>
+      <h1>Good {hour<12?'morning':hour<18?'afternoon':'evening'}.</h1>
+      <div className="digits clock">{date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</div>
+      <button className="primary" disabled={!ready} onClick={active?goFocus:play}>{active?'Return to focus':'Start focus'} <b aria-hidden="true">→</b></button>
+    </>:<>
+      <div className="eyebrow">{view==='Ambient'?'Ambient':mode} <span> / </span> {phase}</div>
+      <h1>{view==='Ambient'?'Stillwater Basin':config.priority||'Focus time'}</h1>
+      <div className="digits" role="timer" aria-label={phase+' timer'}>{mmss(time,mode==='Stopwatch')}</div>
+      {view==='Focus'&&active&&Number.isFinite(duration(active))&&<progress aria-label="Phase progress" max={duration(active)} value={Math.min(duration(active),elapsed(active,now))}/>}
+      <div className="actions"><button className="primary" disabled={!ready} onClick={play}>{playLabel}</button>
+      {view==='Focus'&&!active&&<button onClick={()=>setPanel('settings')}>Timer settings</button>}
+      {view==='Focus'&&active&&<><button onClick={()=>send('reset')}>Reset</button>{phases(config).length>1&&<button onClick={()=>send('skip')}>Skip</button>}<button onClick={()=>send('end')}>End session</button></>}</div>
+      {active&&view==='Focus'&&phases(config).length>1&&<label className="phase">Phase <select value={phase} onChange={e=>send('phase',undefined,e.target.value)}>{phases(config).map(p=><option key={p}>{p}</option>)}</select></label>}
+    </>}
+    </section>
+    <footer><div className="scene"><div className="eyebrow">Current scene</div><strong>Stillwater Basin</strong></div>
+      <div className="dock"><button onClick={()=>setPanel('history')}>History</button><button onClick={()=>setPanel('help')}>Help</button></div>
+      <nav aria-label="Workspace view">{views.map((v,i)=><a key={v} href={'#'+v.toLowerCase()} aria-current={view===v?'page':undefined}><span aria-hidden="true">{['⌂','◎','≈'][i]}</span>{v}</a>)}</nav>
+    </footer>
+    {error&&<div className="error" role="alert">{error} <button onClick={()=>location.reload()}>Retry</button></div>}
+    {recap&&metrics?<Modal title="Session recap" close={close}>
+      <p>{recap.config.mode} · {new Date(recap.started).toLocaleString()}</p>
+      {recap.config.priority&&<h3>{recap.config.priority}</h3>}
+      <dl>{[['Focus time',mmss(metrics.work,true)],['Break time',mmss(metrics.rest,true)],['Completed focus timers',metrics.completed],['Tasks checked',metrics.tasks],['Day streak',streak(history,recap.ended!,recap.zone)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <p>Saved on this device</p><div className="actions">{!active&&<button className="primary" onClick={()=>{setPanel('');goFocus();void send('start',recap.config)}}>Continue</button>}<button onClick={close}>Done</button></div>
+    </Modal>:panel==='settings'?<Modal title="Timer settings" close={close}><Editor config={config} save={async c=>{await send('settings',c);close()}}/></Modal>
+    :panel==='history'?<Modal title="Session history" close={close}>{history.length?history.map(s=><button className="history-row" key={s.id} onClick={()=>setPanel('recap/'+s.id)}>{s.config.priority||s.config.mode}<small>{new Date(s.started).toLocaleString()} · {mmss(totals(s).work,true)} focus</small></button>):<p>Your completed sessions will appear here.</p>}</Modal>
+    :panel==='help'?<Modal title="Workspace help" close={close}>
+      <p>Start from Home, or open Focus to choose a mode and priority. Reset saves partial time and prepares a fresh segment. Between phases, the session closes after 20 minutes of inactivity.</p>
+      <h3>Keyboard</h3><p>Use Tab and Shift+Tab to move, Enter or Space to activate buttons, and Escape to close panels.</p>
+      <label className="check"><input type="checkbox" checked={quote} onChange={()=>send('quote')}/>Show Home quote</label>
+      <h3>Local guest edition · 0.1.0</h3><p>Account entry, sync, task checklists, audio providers and shared rooms are unsupported in this edition.</p>
+      <p>Stillwater Basin and the Procus mark are original CC0 artwork. DM Sans and Space Mono use the SIL Open Font License.</p>
+      <div className="links"><a href="./provenance.json" target="_blank" rel="noreferrer">Asset credits</a><a href="https://github.com/21Blix/procus/issues" target="_blank" rel="noreferrer">Feedback</a><a href="https://github.com/21Blix/procus/releases" target="_blank" rel="noreferrer">Releases</a></div>
+    </Modal>:null}
+  </main>
+}
+createRoot(document.getElementById('root')!).render(<App/>)
+if(import.meta.env.PROD && 'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error)

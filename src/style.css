@@ -1,0 +1,24 @@
+:root{color-scheme:dark;font-family:'DM Sans',sans-serif;color:#f4f7fb;background:#0c1420;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}button,input,select,a{font:inherit}
+button,nav a,select,input{min-height:44px;border-radius:10px;border:1px solid #667c94;background:#142032;color:inherit;padding:8px 16px}
+button,select,nav a{cursor:pointer}button:hover,nav a:hover{background:#26394b}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #ffe49c;outline-offset:2px}
+.workspace{position:relative;isolation:isolate;min-height:100dvh;display:flex;flex-direction:column;padding:clamp(20px,3.3vw,48px);padding-bottom:max(clamp(20px,3.3vw,48px),env(safe-area-inset-bottom))}
+.backdrop{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#0713202b 0%,#101c2a35 55%,#0c1925a6 100%),url('/stillwater.svg') center/cover}
+.mast,footer,nav,.dock,.actions,dialog header,.links,.brand,.device{display:flex;align-items:center}.mast,dialog header{justify-content:space-between}
+.brand{font-size:29px;font-weight:700;letter-spacing:-1.8px;gap:8px}.brand img{width:40px}.device{border:1px solid #587079;gap:9px;font-size:13px;border-radius:32px;background:#10212e}.device i{width:7px;height:7px;background:#70e1ca;border-radius:50%}.device span,.eyebrow span{color:#89adaf}
+.quote{align-self:flex-end;font-size:14px;color:#e1e6e6;font-style:italic;margin:16px 0 -35px}
+.center{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;max-width:min(100%,40rem);padding:64px 0;text-shadow:0 2px 18px #071521}
+.eyebrow{font-weight:700;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#cfebe8}.eyebrow span{margin:0 6px}
+h1{font-size:clamp(24px,3vw,36px);font-weight:400;margin:14px 0 0;letter-spacing:-.04em;overflow-wrap:anywhere}
+.digits{font:400 clamp(52px,9.5vw,112px)/1.32 'Space Mono',monospace;font-variant-numeric:tabular-nums;letter-spacing:-.08em;white-space:nowrap;padding-right:.08em}
+.primary{background:#70e1ca;border-color:#70e1ca;color:#09211e;font-weight:700;min-width:120px;box-shadow:0 3px 18px #001b2229}.primary:hover{background:#98f1de}.primary b{margin-left:16px}
+.actions,.links{gap:8px;flex-wrap:wrap;justify-content:center}.center .actions,.clock+.primary{margin-top:16px}
+progress{height:4px;width:min(220px,75%);accent-color:#70e1ca}.phase{font-size:13px;margin-top:12px}.phase select{margin-left:8px;font-size:13px}
+footer{gap:18px;flex-wrap:wrap}.scene{margin-right:auto}.scene strong{display:block;margin-top:4px;font-weight:400;font-size:19px}.scene .eyebrow{font-size:10px}.dock,nav{gap:4px}.dock button{background:#132331c9}.dock button,nav a{font-size:14px}nav{padding:4px;background:#101e2dec;border:1px solid #536676;border-radius:14px}nav a{display:flex;align-items:center;gap:7px;background:transparent;text-decoration:none;border-color:transparent}nav a[aria-current]{color:#09211e;background:#83ddcd;font-weight:700}nav span{font-size:19px}
+.ambient .center{background:#112031e8;border:1px solid #5e7484;border-radius:18px;padding:16px 28px;margin:auto auto 32px 0}.ambient .digits{font-size:40px}.ambient h1{font-size:18px}.ambient .center .actions{margin-top:6px}
+dialog{border:1px solid #667c94;border-radius:18px;background:#142032;color:#f4f7fb;width:min(460px,calc(100% - 32px));max-height:86dvh;overflow:auto;padding:24px;box-shadow:0 16px 60px #08111bd9}dialog::backdrop{background:#08131dc7}dialog header{gap:16px}dialog h2{font-size:24px;margin:0}dialog header button{font-size:21px}dialog p{line-height:1.5;color:#c6d4df}form,label:not(.phase){display:grid;gap:7px}form{gap:16px;margin-top:18px}input,select{max-width:100%}.check{display:flex!important;align-items:center}.check input{width:20px}
+dl div,.history-row{border-bottom:1px solid #425467;padding:12px 0;display:flex;justify-content:space-between;gap:12px}dd{margin:0;font-weight:700}.history-row{background:none;width:100%;border-radius:0;border-width:0 0 1px;align-items:flex-start;flex-direction:column}.links{justify-content:flex-start}.links a{color:#83ddcd;padding-block:12px}.error{background:#49272c;color:white;padding:12px}.center button{text-shadow:none}
+@media(max-width:680px){footer{justify-content:center;gap:12px}.scene{flex:1}.dock{margin-left:auto}nav{width:100%;justify-content:space-around}nav a{padding-inline:10px}.quote{align-self:center;margin:20px 0 0}.center{padding:44px 0}.device{padding-inline:12px}.ambient .center{margin-bottom:24px}.brand{font-size:25px}}
+@media(max-height:500px){.center{padding:16px 0}.digits{font-size:52px}.quote{display:none}}
+@media(forced-colors:active){nav a[aria-current]{outline:2px solid Highlight}}

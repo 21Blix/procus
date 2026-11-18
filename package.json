@@ -1,0 +1,6 @@
+{
+  "name": "procus", "private": true, "version": "0.1.0", "type": "module",
+  "scripts": {"dev":"vite --host 127.0.0.1","build":"tsc --noEmit && vite build && node scripts/cache-shell.mjs","start":"vite preview --host 127.0.0.1 --port 4173 --strictPort","test":"vitest run tests/timer.test.ts","test:e2e":"npm run build && playwright test"},
+  "dependencies":{"react":"^19.2.0","react-dom":"^19.2.0","dexie":"^4.2.0","@fontsource/dm-sans":"^5.2.0","@fontsource/space-mono":"^5.2.0"},
+  "devDependencies":{"typescript":"~5.9.3","vite":"^7.2.0","vitest":"^4.0.0","@playwright/test":"^1.56.0","@types/react":"^19.2.0","@types/react-dom":"^19.2.0"}
+}
