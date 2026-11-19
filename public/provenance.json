@@ -1,12 +1,186 @@
 {
- "assets":[
- {"title":"Final-priority confetti","creator":"Procus project","source":"src/TaskPanel.tsx and src/style.css","license":"CC0-1.0","terms":"https://creativecommons.org/publicdomain/zero/1.0/"},
- {"text":"Make room for one clear thought.","creator":"Procus project","source":"src/main.tsx","license":"CC0-1.0","terms":"https://creativecommons.org/publicdomain/zero/1.0/"},
- {"files":["stillwater.svg"],"title":"Stillwater Basin","creator":"Procus project","source":"scripts/scene.mjs","license":"CC0-1.0","terms":"https://creativecommons.org/publicdomain/zero/1.0/"},
- {"files":["mark.svg"],"title":"Procus ridge mark","creator":"Procus project","source":"original SVG path in public/mark.svg","license":"CC0-1.0","terms":"https://creativecommons.org/publicdomain/zero/1.0/"},
- {"files":["DM Sans latin 400 and 700"],"source":"@fontsource/dm-sans","license":"OFL-1.1","notice":"licenses/DM-Sans.txt"},
- {"files":["Space Mono latin 400"],"source":"@fontsource/space-mono","license":"OFL-1.1","notice":"licenses/Space-Mono.txt"}
- ],
- "codeNotices":"licenses/bundled-code.md (generated in the production build)",
- "dedication":"The Procus project dedicates its original scene, mark, Home quote and CSS confetti to the public domain under CC0 1.0."
+  "assets": [
+    {
+      "title": "Final-priority confetti",
+      "creator": "Procus project",
+      "source": "src/TaskPanel.tsx and src/style.css",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "text": "Make room for one clear thought.",
+      "creator": "Procus project",
+      "source": "src/appearance.ts",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "files": [
+        "stillwater.svg"
+      ],
+      "title": "Stillwater Basin",
+      "creator": "Procus project",
+      "source": "scripts/scene.mjs",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "category": "Scenic"
+    },
+    {
+      "files": [
+        "mark.svg"
+      ],
+      "title": "Procus ridge mark",
+      "creator": "Procus project",
+      "source": "original SVG path in public/mark.svg",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "files": [
+        "DM Sans latin 300, 400 and 700"
+      ],
+      "source": "@fontsource/dm-sans",
+      "license": "OFL-1.1",
+      "notice": "licenses/DM-Sans.txt"
+    },
+    {
+      "files": [
+        "Space Mono latin 400"
+      ],
+      "source": "@fontsource/space-mono",
+      "license": "OFL-1.1",
+      "notice": "licenses/Space-Mono.txt"
+    },
+    {
+      "creator": "Procus project",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Dusk Wash",
+      "category": "Gradients",
+      "files": [
+        "assets/scenes/dusk.svg"
+      ],
+      "source": "scripts/appearance-scenes.mjs"
+    },
+    {
+      "creator": "Procus project",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Blue Slate",
+      "category": "Colors",
+      "files": [
+        "assets/scenes/slate.svg"
+      ],
+      "source": "scripts/appearance-scenes.mjs"
+    },
+    {
+      "creator": "Procus project",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Folded Current",
+      "category": "Abstract",
+      "files": [
+        "assets/scenes/ribbon.svg"
+      ],
+      "source": "scripts/appearance-scenes.mjs"
+    },
+    {
+      "creator": "Procus project",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Fern Valley",
+      "category": "Nature",
+      "files": [
+        "assets/scenes/fern.svg"
+      ],
+      "source": "scripts/appearance-scenes.mjs"
+    },
+    {
+      "creator": "Procus project",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "After Hours",
+      "category": "Urban",
+      "files": [
+        "assets/scenes/city.svg"
+      ],
+      "source": "scripts/appearance-scenes.mjs"
+    },
+    {
+      "creator": "Procus project",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Window Seat",
+      "category": "Interior",
+      "files": [
+        "assets/scenes/loft.svg"
+      ],
+      "source": "scripts/appearance-scenes.mjs"
+    },
+    {
+      "creator": "Procus project",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Polar Drift",
+      "category": "Animated",
+      "files": [
+        "assets/scenes/aurora.svg"
+      ],
+      "source": "scripts/appearance-scenes.mjs"
+    },
+    {
+      "creator": "Procus project",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Original clock quotes and nine flip palettes",
+      "source": "src/appearance.ts"
+    },
+    {
+      "creator": "Procus project",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Pebbles and Moon cycle tally patterns",
+      "source": "src/Display.tsx"
+    },
+    {
+      "creator": "Procus project",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Bell, Ripple and Ember alert motifs",
+      "source": "src/capabilities.ts",
+      "format": "Synthesized locally with Web Audio"
+    },
+    {
+      "title": "caveat Latin clock face",
+      "source": "@fontsource/caveat",
+      "license": "OFL-1.1",
+      "notice": "licenses/caveat.txt"
+    },
+    {
+      "title": "crimson-text Latin clock face",
+      "source": "@fontsource/crimson-text",
+      "license": "OFL-1.1",
+      "notice": "licenses/crimson-text.txt"
+    },
+    {
+      "title": "nunito Latin clock face",
+      "source": "@fontsource/nunito",
+      "license": "OFL-1.1",
+      "notice": "licenses/nunito.txt"
+    },
+    {
+      "title": "orbitron Latin clock face",
+      "source": "@fontsource/orbitron",
+      "license": "OFL-1.1",
+      "notice": "licenses/orbitron.txt"
+    },
+    {
+      "title": "barlow-condensed Latin clock face",
+      "source": "@fontsource/barlow-condensed",
+      "license": "OFL-1.1",
+      "notice": "licenses/barlow-condensed.txt"
+    }
+  ],
+  "codeNotices": "licenses/bundled-code.md (generated in the production build)",
+  "dedication": "The Procus project dedicates the original assets marked CC0 in this manifest to the public domain under CC0 1.0. Local user uploads are outside this collection."
 }

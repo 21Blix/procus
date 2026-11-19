@@ -171,6 +171,7 @@ test('two-subtask ETA, attribution, undo and charts reconcile to downloaded ledg
   for(let i=0;i<2;i++){
     await button('Stats').click()
     await expect(page.getByRole('definition').filter({hasText:/^5 min$/})).toBeVisible()
+    if(i===1)await page.screenshot({path:test.info().outputPath('Stats-populated.png')})
     if(!i)await button('Close dialog').click()
   }
   await page.getByText('Trend data table').click()

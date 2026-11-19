@@ -2,11 +2,19 @@ import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 
 import {createRoot} from 'react-dom/client'
 import {liveQuery} from 'dexie'
 import {change,db,due,initial,read,type Intent} from './local'
-import {current,defaults,duration,elapsed,phases,preset,remaining,streak,totals,type Config,type Mode,type Session} from './timer'
+import {current,defaults,phases,preset,streak,totals,type Config,type Mode,type Session} from './timer'
 import '@fontsource/dm-sans/latin-400.css'
 import '@fontsource/dm-sans/latin-700.css'
 import '@fontsource/space-mono/latin-400.css'
 import './style.css'
+import './appearance.css'
+import {catalog,clockText,modes,projectTimer,quoteFor,liveStreak} from './appearance'
+import {Backdrop,useSceneLibrary} from './scene-media'
+import {Flip,Tallies,TimerDisplay,typeStyle} from './Display'
+import {useAppearance,useFeedback} from './use-appearance'
+import {armAudio,useCapabilities} from './capabilities'
+import {dayOf} from './ledger'
+const AppearancePanel=lazy(()=>import('./AppearancePanel'))
 import type {Task,Completion} from './tasks'
 import {estimate} from './tasks'
 import type {Ledger} from './ledger'
@@ -14,7 +22,7 @@ const Tasks=lazy(()=>import('./TaskPanel'))
 const Notebook=lazy(()=>import('./Notebook'))
 const Stats=lazy(()=>import('./Stats'))
 
-const views=['Home','Focus','Ambient']
+const views=modes
 const route=()=>views.find(v=>v.toLowerCase()===location.hash.slice(1))??'Home'
 const mmss=(ms:number,up=false)=>{
   const seconds=(up?Math.floor:Math.ceil)(Math.max(0,ms)/1000)
@@ -22,7 +30,11 @@ const mmss=(ms:number,up=false)=>{
 }
 function Modal({title,close,children}:{title:string,close:()=>void,children:React.ReactNode}){
   const ref=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{const el=ref.current!;el.showModal();return()=>el.close()},[])
+  useEffect(()=>{
+    const el=ref.current!,invoker=document.activeElement
+    el.showModal()
+    return()=>{el.close();if(invoker instanceof HTMLElement&&invoker.isConnected)invoker.focus({preventScroll:true})}
+  },[])
   return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close()}}>
     <header><h2 id="dialog-title">{title}</h2><button aria-label="Close dialog" onClick={close}>×</button></header>{children}</dialog>
 }
@@ -50,7 +62,7 @@ function App(){
     return()=>{sub.unsubscribe();removeEventListener('hashchange',navigate);document.removeEventListener('visibilitychange',tick);clearInterval(id)}
   },[])
   const active=w.active, config=active?.config??w.config
-  const send=(intent:Intent,c?:Config,phase?:string)=>change(w.revision,intent,c,phase).catch(e=>setError(String(e)))
+  const send=(intent:Intent,c?:Config,phase?:string)=>{if(intent==='start'||intent==='resume')armAudio();return change(w.revision,intent,c,phase).catch(e=>setError(String(e)))}
   const deadline=!!active&&due(active,now)
   useEffect(()=>{if(deadline)void send('tick')},[deadline,w.revision])
   useEffect(()=>{
@@ -64,7 +76,7 @@ function App(){
     return()=>{document.removeEventListener('keydown',activity);document.removeEventListener('pointerup',activity)}
   },[active?.idle,w.revision])
   const mode=config.mode, phase=active?current(active).phase:'Focus'
-  const time=active?(mode==='Stopwatch'?elapsed(active,now):remaining(active,now)):(config.minutes.Focus??0)*60000
+  const model=projectTimer(active,config,now)
   const goFocus=()=>{location.hash='focus'}
   const play=()=>{if(active)void send(active.anchor===null?'resume':'pause');else{void send('start',config);goFocus()}}
   const playLabel=active?(active.anchor!==null?'Pause':active.idle===null?'Resume':'Start phase'):'Start focus'
@@ -79,39 +91,62 @@ function App(){
   const currentTask=tasks.find(t=>t.id===w.currentTask)
   const continueConfig=recap?.config.mode==='ETA'&&(!currentTask||!estimate(currentTask,tasks))?w.config:recap?.config
   const openRecap=useCallback((id:string)=>setPanel('recap/'+id),[])
-  return <main className={'workspace '+view.toLowerCase()}>
-    <div className="backdrop" aria-hidden="true"/>
+  const {look,uploads,error:appearanceError}=useAppearance(view)
+  const scenes=useSceneLibrary(uploads)
+  const assigned=scenes.find(s=>s.id===look.scene[view]),scene=assigned??catalog[0]
+  const caps=useCapabilities(look,model,currentTask?.title||config.priority)
+  const feedback=useFeedback(active,history,zone,look)
+  const [clear,setClear]=useState(false)
+  useEffect(()=>{
+    if(!clear)return
+    const restore=()=>setClear(false)
+    window.addEventListener('focus',restore,{once:true})
+    for(const event of ['pointermove','pointerdown','focusin','keydown'])document.addEventListener(event,restore,{once:true})
+    return()=>{window.removeEventListener('focus',restore);for(const event of ['pointermove','pointerdown','focusin','keydown'])document.removeEventListener(event,restore)}
+  },[clear])
+  const hasElapsed=active?.anchor!=null&&now>active.anchor
+  const dayStreak=useMemo(()=>look.streak?liveStreak(history,active,now,zone):0,[look.streak,history,active,reportingDate,hasElapsed,zone])
+  const greeting=look.greeting==='Generic'?'Welcome':'Good '+(hour<12?'morning':hour<18?'afternoon':'evening')
+  return <main className={'workspace '+view.toLowerCase()+(clear?' clear-mode':'')+(scene.category==='Uploads'?' custom-scene':'')}>
+    <Backdrop key={scene.id} scene={scene} upload={uploads.find(s=>s.id===scene.id)} motion={look.animate&&caps.visible&&!caps.reduced} opacity={look.opacities[scene.id]??1}/>
+    <div className="scene-scrim" aria-hidden="true"/>
     <header className="mast"><div className="brand"><img src="./mark.svg" alt=""/>procus</div>
-    <button className="device" onClick={()=>setPanel('help')}><i/>Guest workspace <span>·</span> Local</button></header>
-    {view==='Home'&&quote&&<aside className="quote">“Make room for one clear thought.”</aside>}
+    <button className="device" onClick={()=>setPanel('help')}><i/>Guest <span className="workspace-word">workspace</span> <span>·</span> {caps.online?'Local':'Offline'}</button></header>
+    {((view==='Home'&&quote)||(view==='Focus'&&look.quoteFocus))&&<aside className="quote">“{quoteFor(look.quoteGroup,dayOf(now,zone))}”</aside>}
     <section className="center" aria-label={view+' workspace'}>
     {view==='Home'?<>
       <div className="eyebrow">{date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div>
-      <h1>Good {hour<12?'morning':hour<18?'afternoon':'evening'}.</h1>
-      <div className="digits clock">{date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</div>
+      {look.greeting!=='Hidden'&&<h1>{greeting}{look.name?', '+look.name:'.'}</h1>}
+      <div className="home-clock" style={{...typeStyle(look),'--characters':clockText(date,look).length} as React.CSSProperties}><span>{look.flipClock?<Flip text={clockText(date,look)}/>:clockText(date,look)}</span></div>
       <button className="primary" disabled={!ready} onClick={active?goFocus:play}>{active?'Return to focus':'Start focus'} <b aria-hidden="true">→</b></button>
     </>:<>
       <div className="eyebrow">{view==='Ambient'?'Ambient':mode} <span> / </span> {phase}</div>
-      <h1>{view==='Ambient'?'Stillwater Basin':currentTask?.title||config.priority||'Focus time'}</h1>
-      <div className="digits" role="timer" aria-label={phase+' timer'}>{mmss(time,mode==='Stopwatch')}</div>
-      {view==='Focus'&&active&&Number.isFinite(duration(active))&&<progress aria-label="Phase progress" max={duration(active)} value={Math.min(duration(active),elapsed(active,now))}/>}
+      <h1>{view==='Ambient'?scene.name:currentTask?.title||config.priority||'Focus time'}</h1>
+      <div className="workspace-timer" style={{...typeStyle(look),'--characters':model.text.length} as React.CSSProperties}><TimerDisplay style={look.renderer} digits={look.digits} model={model}/></div>
+      {view==='Focus'&&active&&look.progress&&model.fraction!==null&&<progress aria-label="Phase progress" max={1} value={model.fraction}/>}
+      {view==='Focus'&&active&&<Tallies theme={look.tally} count={active.segments.filter(s=>s.phase==='Focus'&&s.completed).length}/>}
       <div className="actions"><button className="primary" disabled={!ready} onClick={play}>{playLabel}</button>
       {view==='Focus'&&!active&&<button onClick={()=>setPanel('settings')}>Timer settings</button>}
       {view==='Focus'&&active&&<><button onClick={()=>send('reset')}>Reset</button>{phases(config).length>1&&<button onClick={()=>send('skip')}>Skip</button>}<button onClick={()=>send('end')}>End session</button></>}</div>
       {active&&view==='Focus'&&phases(config).length>1&&<label className="phase">Phase <select value={phase} onChange={e=>send('phase',undefined,e.target.value)}>{phases(config).map(p=><option key={p}>{p}</option>)}</select></label>}
     </>}
     </section>
-    <footer><div className="scene"><div className="eyebrow">Current scene</div><strong>Stillwater Basin</strong></div>
-      <div className="dock">{['Tasks','Notebook','Stats','History','Help'].map(name=><button key={name} onClick={()=>setPanel(name.toLowerCase())}>{name}</button>)}</div>
+    {look.streak&&<small className="dashboard-streak">{dayStreak} day streak</small>}
+    {feedback&&!recap&&<p role="status" className="focus-finished">{feedback}</p>}
+    <footer><div className="scene"><div className="eyebrow">Current scene</div><strong>{scene.name}</strong>{!assigned&&<small> · Missing local scene. Replace in Settings.</small>}</div>
+      <div className="dock">{['Tasks','Notebook','Stats','History','Help','Settings'].map(name=><button key={name} onClick={()=>setPanel(name==='Settings'?'appearance':name.toLowerCase())}>{name}</button>)}</div>
       <nav aria-label="Workspace view">{views.map((v,i)=><a key={v} href={'#'+v.toLowerCase()} aria-current={view===v?'page':undefined}><span aria-hidden="true">{['⌂','◎','≈'][i]}</span>{v}</a>)}</nav>
     </footer>
-    {error&&<div className="error" role="alert">{error} <button onClick={()=>location.reload()}>Retry</button></div>}
+    {(error||appearanceError)&&<div className="error" role="alert">{error||appearanceError} <button onClick={()=>location.reload()}>Retry</button></div>}
     {recap&&metrics?<Modal title="Session recap" close={close}>
       <p>{recap.config.mode} · {new Date(recap.started).toLocaleString()}</p>
+      {feedback&&w.recap===recap.id&&<p role="status" className="focus-finished">{feedback}</p>}
       {recap.config.priority&&<h3>{recap.config.priority}</h3>}
       <dl>{[['Focus time',mmss(metrics.work,true)],['Break time',mmss(metrics.rest,true)],['Completed focus timers',metrics.completed],['Tasks checked',metrics.tasks],['Day streak',streak(history,recap.ended!,recap.zone)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <p>Saved on this device</p><div className="actions">{!active&&<button className="primary" onClick={()=>{setPanel('');goFocus();void send('start',continueConfig)}}>Continue</button>}<button onClick={close}>Done</button></div>
     </Modal>:panel==='settings'?<Modal title="Timer settings" close={close}><Editor config={config} save={async c=>{await send('settings',c);close()}}/></Modal>
+    :caps.mini?<Modal title="Narrow timer" close={()=>caps.setMini(false)}><p>{phase}{look.pipTask&&config.priority?' · '+config.priority:''}</p><div style={typeStyle(look)}><TimerDisplay model={model} style="Digits"/></div><button onClick={play}>{playLabel}</button></Modal>
+    :panel==='appearance'?<Modal title="Workspace settings" close={close}><Suspense fallback={<p>Loading settings…</p>}><AppearancePanel view={view} model={model} look={look} scenes={scenes} uploads={uploads} caps={caps} homeQuote={quote} toggleQuote={()=>void send('quote')} clear={()=>{close();setClear(true)}}/></Suspense></Modal>
     :panel==='history'?<Modal title="Session history" close={close}>{history.length?history.map(s=><button className="history-row" key={s.id} onClick={()=>setPanel('recap/'+s.id)}>{s.config.priority||s.config.mode}<small>{new Date(s.started).toLocaleString()} · {mmss(totals(s).work,true)} focus</small></button>):<p>Your completed sessions will appear here.</p>}</Modal>
     :['tasks','notebook','stats'].includes(panel)?<Modal title={{tasks:'Priorities',notebook:'Notebook',stats:'Statistics'}[panel]!} close={close}>
       <Suspense fallback={<p>Loading local workspace…</p>}>{!ready?<p>Loading local history…</p>:panel==='tasks'?<Tasks tasks={tasks} w={w} history={history} now={now} startETA={()=>{void send('start',preset('ETA'));close();goFocus()}}/>:panel==='notebook'?<Notebook/>:<Stats ledger={ledger} open={openRecap}/>}</Suspense></Modal>

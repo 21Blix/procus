@@ -1,6 +1,8 @@
 import Dexie,{type Table} from 'dexie'
 import {estimate,type Task,type Completion} from './tasks'
 import type {Note} from './note-model'
+import type {Look} from './appearance'
+import type {LocalScene,MediaFile} from './appearance-store'
 import {clock,command,current,duration,elapsed,IDLE,preset,reconcile,start,type Clock,type Command,type Config,type Session} from './timer'
 export type Workspace={key:string,revision:number,active:Session|null, recap:string|null, config:Config, showQuote?:boolean,currentTask?:string|null,zone?:string,celebrate?:boolean}
 class Local extends Dexie{
@@ -9,6 +11,10 @@ class Local extends Dexie{
   tasks!:Table<Task,string>
   completions!:Table<Completion,string>
   notes!:Table<Note,string>
+  look!:Table<{id:string,value:Look},string>
+  scenes!:Table<LocalScene,string>
+  media!:Table<MediaFile,string>
+  alerts!:Table<{id:string},string>
   constructor(){
     super('procus.guest')
     this.version(1).stores({workspace:'key',history:'id,ended'})
@@ -20,6 +26,7 @@ class Local extends Dexie{
         await tx.table('workspace').put(w)
       }
     })
+    this.version(3).stores({look:'id',scenes:'id',media:'id',alerts:'id'})
   }
 }
 export const db=new Local()
