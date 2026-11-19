@@ -19,6 +19,18 @@ test.afterEach(async({},info)=>{
   console.log(info.title,'— observed non-shell requests:',requests?.length)
   traces.delete(info.testId)
 })
+test('refreshes the canonical Pages URL online and offline',async({page,context,request})=>{
+  const redirect=await request.get('/index.html',{maxRedirects:0})
+  expect(redirect.status()).toBe(308)
+  expect(redirect.headers().location).toBe('/')
+  await page.goto('/#focus')
+  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
+  await page.reload()
+  await expect(page.getByRole('region',{name:'Focus workspace'})).toBeVisible()
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('region',{name:'Focus workspace'})).toBeVisible()
+})
 test('offline guest completes two focus timers and a break, reloads and reopens the same recap',async({page,context})=>{
   const origin='http://127.0.0.1:4187'
   const external:string[]=[]
