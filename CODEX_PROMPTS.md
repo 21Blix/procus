@@ -28,7 +28,7 @@ Put ARCHITECTURE.md, FEATURES.md and DESIGN_SYSTEM.md in the repository root. St
 
 ## 5. Add account sync in the Emulator Suite
 
-> Implement F20 and the sync portions of F23. Add modular Auth, UID-isolated local workspaces, versioned private Firestore records, single-leader head listener, durable outbox, receipt-based replay and changed-record pulls. Implement versioned backup/export/import, conflict copies and resumable erasure. Add owner-only rules. Run two browser contexts for different accounts and two devices for one account. Test duplicate acknowledgement, simultaneous edits, deletion with an offline device, sign-out with unsent work, interrupted initial hydration and quota denial. Report counts for unchanged reopen, three-record flush and 1,000-record bootstrap. Do not connect to production.
+> Implement F20 and the sync portions of F23. Add modular Auth,google auth too, UID-isolated local workspaces, versioned private Firestore records, single-leader head listener, durable outbox, receipt-based replay and changed-record pulls. Implement versioned backup/export/import, conflict copies and resumable erasure. Add owner-only rules. Run two browser contexts for different accounts and two devices for one account. Test duplicate acknowledgement, simultaneous edits, deletion with an offline device, sign-out with unsent work, interrupted initial hydration and quota denial. Report counts for unchanged reopen, three-record flush and 1,000-record bootstrap. Do not connect to production.
 
 ## 6. Ship multi-account rooms
 
