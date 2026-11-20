@@ -5,6 +5,27 @@ import {projectSetup,groups,names,fragment,parseFragment,validate} from '../src/
 import {defaultLook} from '../src/appearance'
 import {silent,sounds,tracks} from '../src/sound'
 import {preset} from '../src/timer'
+import {environments,environmentRate,renderEnvironment} from '../src/environment-audio'
+
+it('renders distinct, attributed twelve-second loops and round-trips every gain',()=>{
+  const manifest=JSON.parse(readFileSync('public/provenance.json','utf8'))
+  const ids=manifest.assets.find(entry=>entry.source==='src/environment-audio.ts'&&entry.license==='CC0-1.0').catalogIds
+  expect(environments.map(s=>s.id)).toEqual(ids)
+  const signatures=new Set(),levels={}
+  for(const [index,id] of ids.entries()){
+    const samples=renderEnvironment(id)
+    expect(samples.length).toBe(12*environmentRate)
+    let energy=0,peak=0
+    for(const value of samples){energy+=value*value;peak=Math.max(peak,Math.abs(value))}
+    expect(Math.sqrt(energy/samples.length)).toBeGreaterThan(.005)
+    expect(peak).toBeLessThan(1)
+    signatures.add(energy)
+    levels[id]=index+1
+  }
+  expect(signatures.size).toBe(ids.length)
+  const setup=projectSetup(names[0],['sounds'],defaultLook,preset('Pomodoro'),true,{...silent,levels})
+  expect(parseFragment(fragment(setup)).groups.sounds).toEqual(levels)
+})
 
 describe('official public provider forms',()=>{
   const spotify='0Lr4kGOYn9l83EjuK6cZFQ',yt='M7lc1UVf-VE',list='PL1234567890123456'

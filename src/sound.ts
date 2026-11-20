@@ -1,6 +1,8 @@
-export type Sound={id:string,label:string,category:string,kind:'loop'|'noise'|'tone',beat?:number}
+import {environments,environmentRate,renderEnvironment} from './environment-audio'
+export type Sound={id:string,label:string,category:string,kind:'loop'|'environment'|'noise'|'tone',beat?:number}
 export const sounds:Sound[]=[
   ...[['rain','Rain','Weather'],['cafe','Busy café','Lifestyle'],['ocean','Ocean','Nature'],['fan','Ventilation fan','Interior'],['static','Record static','Niche']].map(([id,label,category])=>({id,label,category,kind:'loop' as const})),
+  ...environments.map(({id,label,category})=>({id,label,category,kind:'environment' as const})),
   ...['White','Pink','Brown'].map(label=>({id:label.toLowerCase(),label:label+' noise',category:'Focus',kind:'noise' as const})),
   ...([['Delta',2],['Theta',6],['Alpha',10],['Beta',18],['Gamma',40]] as const).map(([label,beat])=>({id:label.toLowerCase(),label:label+' · '+beat+' Hz',category:'Focus',kind:'tone' as const,beat}))
 ]
@@ -18,6 +20,12 @@ class Mixer{
   private nodes=new Map<string,{gain:GainNode,stop:()=>void}>()
   private buffers=new Map<string,Promise<AudioBuffer>>()
   private async buffer(ctx:AudioContext,sound:Sound){
+    if(sound.kind==='environment'){
+      const samples=renderEnvironment(sound.id)
+      const buffer=ctx.createBuffer(1,samples.length,environmentRate)
+      buffer.copyToChannel(samples,0)
+      return buffer
+    }
     if(sound.kind==='loop'){
       const uri=await audioFile(sound.id)
       const bytes=Uint8Array.from(atob(uri.slice(uri.indexOf(',')+1)),c=>c.charCodeAt(0))

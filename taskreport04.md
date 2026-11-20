@@ -66,9 +66,13 @@ The domain suite round-trips all 63 nonempty selections with private sentinel da
 
 The deterministic browser tests record requests and WebSockets. The local flows produced zero external requests or sockets. The live probe observed provider traffic and zero Firebase endpoint requests. This milestone uses IndexedDB and browser audio APIs and has no Firebase client. No Firebase tests or emulator configuration were needed. Production resources, deployment and billing were untouched.
 
+## F14 catalog expansion
+
+Audio → Sounds now has 25 choices. Twelve new CC0 soundscapes are synthesized on first selection and use the existing gain controls, master transport and setup-sharing format. Airplane cabin, commuter train, laptop keyboard, ticking clock, fireplace, rain on canvas, wind through reeds, waterfall, summer night, woodland birds, cat purr and space rumble add no recording downloads. The catalog IDs and source are in [the provenance manifest](public/provenance.json).
+
 ## Outstanding parity gaps
 
-- The environmental catalog is a starter pack. Missing equivalents include aircraft cabin, exam hall, commuter train, library, city morning, separate light/heavy rain, thunderstorm, fire, office, wind, street café, countryside morning, deep sea, air conditioner, summer night, city park, airport terminal, underwater, forest birds, waterfall, tent rain, keyboard, whales, kitchen, bowling alley, space rumble, ticking clock and purring cat.
+- Remaining environmental examples include exam hall, library, city morning, separate light/heavy rain, thunderstorm, campfire, office, street café, countryside morning, deep sea, air conditioner, city park, airport terminal, underwater, whales, kitchen and bowling alley.
 - Live verification covers the named signed-out samples on desktop Edge. Other browsers, devices, account tiers, regional catalogs and full-length listening remain unverified. Private or removed items with ordinary-looking public URLs may only report their restriction inside the provider frame. Raw iframe HTML, shortened redirect links and provider account integration are unsupported.
 - Share v1 carries the built-in portion of a setup. Uploaded scenes are omitted per view, provider favorites stay local, and arbitrary free-text setup names are unsupported.
 

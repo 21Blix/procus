@@ -65,6 +65,26 @@ test('offline simultaneous audio, independent levels, transport and original mus
   await button(page,'Clear mix').click();await button(page,'Confirm clear').click()
   await expect(page.getByRole('slider')).toHaveCount(0)
 })
+test('new environmental loops play offline across category filters and restore after reload',async({page})=>{
+  await page.addInitScript(()=>{
+    const sources:AudioBufferSourceNode[]=[]
+    Object.assign(window,{sources})
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){start.apply(this,args);sources.push(this)}
+  })
+  await offline(page)
+  await button(page,'Audio').click()
+  const categories:Record<string,string[]>={Lifestyle:['Airplane cabin','Commuter train'],Interior:['Laptop keyboard','Ticking clock','Fireplace'],Weather:['Rain on canvas','Wind through reeds'],Nature:['Waterfall','Summer night','Woodland birds'],Niche:['Cat purr','Space rumble']}
+  for(const [category,labels] of Object.entries(categories)){
+    await page.getByLabel('Sound category').selectOption(category)
+    for(const label of labels)await button(page,label).click()
+  }
+  await expect.poll(()=>page.evaluate(()=>((window as any).sources as AudioBufferSourceNode[]).filter(s=>s.loop&&s.buffer?.duration===12&&s.context.state==='running').length)).toBe(12)
+  await page.reload()
+  await button(page,'Audio').click()
+  await expect(page.getByRole('slider')).toHaveCount(12)
+  await expect(button(page,'Resume mix')).toBeEnabled()
+})
 test('offline setup preview and selective import preserve recipient settings',async({page})=>{
   await offline(page)
   await button(page,'Audio').click();await button(page,'Rain').click();await button(page,'Close dialog').click()

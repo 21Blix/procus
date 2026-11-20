@@ -1,6 +1,15 @@
 {
   "assets": [
     {
+      "title": "Twelve original synthesized environmental loops",
+      "creator": "Procus project",
+      "source": "src/environment-audio.ts",
+      "catalogIds": ["aircraft", "train", "keyboard", "clocktick", "fireplace", "tent-rain", "wind", "waterfall", "summer-night", "woodland", "purr", "space"],
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "format": "Deterministic local synthesis from noise, oscillators and timed events."
+    },
+    {
       "title": "Procus environmental loop and original music starter pack",
       "creator": "Procus project",
       "source": "scripts/audio-pack.mjs",
