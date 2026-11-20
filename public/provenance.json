@@ -1,6 +1,22 @@
 {
   "assets": [
     {
+      "title": "Procus environmental loop and original music starter pack",
+      "creator": "Procus project",
+      "source": "scripts/audio-pack.mjs",
+      "files": ["assets/audio/rain.wav", "assets/audio/cafe.wav", "assets/audio/ocean.wav", "assets/audio/fan.wav", "assets/audio/static.wav", "assets/audio/lantern.wav", "assets/audio/tideline.wav"],
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "format": "Original synthesized PCM. No third-party recordings or samples."
+    },
+    {
+      "title": "Three noise colors and five stereo beat choices",
+      "creator": "Procus project",
+      "source": "src/sound.ts",
+      "license": "CC0-1.0",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
       "title": "Final-priority confetti",
       "creator": "Procus project",
       "source": "src/TaskPanel.tsx and src/style.css",

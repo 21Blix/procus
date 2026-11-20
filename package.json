@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build && node scripts/cache-shell.mjs",
     "start": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    "test": "vitest run tests/timer.test.ts tests/personal.test.ts tests/appearance.test.ts",
+    "test": "vitest run tests/timer.test.ts tests/personal.test.ts tests/appearance.test.ts tests/media.test.js",
     "test:e2e": "npm run build && playwright test && node scripts/capture-gallery.mjs"
   },
   "dependencies": {

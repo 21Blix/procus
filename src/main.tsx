@@ -14,6 +14,8 @@ import {Flip,Tallies,TimerDisplay,typeStyle} from './Display'
 import {useAppearance,useFeedback} from './use-appearance'
 import {armAudio,useCapabilities} from './capabilities'
 import {dayOf} from './ledger'
+import AudioPanel,{useWorkspaceAudio} from './AudioPanel'
+import SharePanel from './SharePanel'
 const AppearancePanel=lazy(()=>import('./AppearancePanel'))
 import type {Task,Completion} from './tasks'
 import {estimate} from './tasks'
@@ -48,6 +50,8 @@ function Editor({config,save}:{config:Config,save:(c:Config)=>void}){
     <button className="primary">Apply settings</button></form>
 }
 function App(){
+  const audio=useWorkspaceAudio()
+  const [setupHash,setSetupHash]=useState(()=>location.hash.startsWith('#setup=')?location.hash:'')
   const [w,setW]=useState(initial), [history,setHistory]=useState<Session[]>([]),[ready,setReady]=useState(false)
   const [tasks,setTasks]=useState<Task[]>([]),[completions,setCompletions]=useState<Completion[]>([])
   const [view,setView]=useState(route),[now,setNow]=useState(Date.now),[panel,setPanel]=useState(''),[error,setError]=useState('')
@@ -56,7 +60,7 @@ function App(){
     const sub=liveQuery(()=>db.transaction('r',[db.workspace,db.history,db.tasks,db.completions],async()=>({w:await read(),h:await db.history.orderBy('ended').reverse().toArray(),tasks:await db.tasks.toArray(),facts:await db.completions.toArray()}))).subscribe({
       next:x=>{setW(x.w);setHistory(x.h);setTasks(x.tasks);setCompletions(x.facts);setReady(true)},error:e=>setError(String(e))
     })
-    const navigate=()=>setView(route()), tick=()=>setNow(Date.now())
+    const navigate=()=>{setSetupHash(location.hash.startsWith('#setup=')?location.hash:'');setView(route())}, tick=()=>setNow(Date.now())
     addEventListener('hashchange',navigate);document.addEventListener('visibilitychange',tick)
     const id=setInterval(tick,250)
     return()=>{sub.unsubscribe();removeEventListener('hashchange',navigate);document.removeEventListener('visibilitychange',tick);clearInterval(id)}
@@ -82,7 +86,7 @@ function App(){
   const playLabel=active?(active.anchor!==null?'Pause':active.idle===null?'Resume':'Start phase'):'Start focus'
   const recapId=panel.startsWith('recap/')?panel.slice(6):w.recap
   const recap=history.find(s=>s.id===recapId)
-  const close=()=>{setPanel('');if(w.recap)void send('done')}
+  const close=()=>{setPanel('');if(setupHash){window.history.replaceState(null,'',location.pathname+location.search);setSetupHash('')}else if(w.recap)void send('done')}
   const date=new Date(now), hour=date.getHours()
   const metrics=recap?totals(recap):null
   const zone=w.zone??history.at(-1)?.zone??Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -91,7 +95,7 @@ function App(){
   const currentTask=tasks.find(t=>t.id===w.currentTask)
   const continueConfig=recap?.config.mode==='ETA'&&(!currentTask||!estimate(currentTask,tasks))?w.config:recap?.config
   const openRecap=useCallback((id:string)=>setPanel('recap/'+id),[])
-  const {look,uploads,error:appearanceError}=useAppearance(view)
+  const {look,uploads,error:appearanceError,hydrated:lookReady}=useAppearance(view)
   const scenes=useSceneLibrary(uploads)
   const assigned=scenes.find(s=>s.id===look.scene[view]),scene=assigned??catalog[0]
   const caps=useCapabilities(look,model,currentTask?.title||config.priority)
@@ -134,11 +138,13 @@ function App(){
     {look.streak&&<small className="dashboard-streak">{dayStreak} day streak</small>}
     {feedback&&!recap&&<p role="status" className="focus-finished">{feedback}</p>}
     <footer><div className="scene"><div className="eyebrow">Current scene</div><strong>{scene.name}</strong>{!assigned&&<small> · Missing local scene. Replace in Settings.</small>}</div>
-      <div className="dock">{['Tasks','Notebook','Stats','History','Help','Settings'].map(name=><button key={name} onClick={()=>setPanel(name==='Settings'?'appearance':name.toLowerCase())}>{name}</button>)}</div>
+      <div className="dock">{['Tasks','Audio','Notebook','Stats','History','Share setup','Help','Settings'].map(name=><button key={name} onClick={()=>setPanel(name==='Settings'?'appearance':name.toLowerCase())}>{name}</button>)}</div>
       <nav aria-label="Workspace view">{views.map((v,i)=><a key={v} href={'#'+v.toLowerCase()} aria-current={view===v?'page':undefined}><span aria-hidden="true">{['⌂','◎','≈'][i]}</span>{v}</a>)}</nav>
     </footer>
     {(error||appearanceError)&&<div className="error" role="alert">{error||appearanceError} <button onClick={()=>location.reload()}>Retry</button></div>}
-    {recap&&metrics?<Modal title="Session recap" close={close}>
+    {setupHash||panel==='share setup'?<Modal title="Share setup" close={close}>{ready&&lookReady&&audio.hydrated?<SharePanel key={setupHash} hash={setupHash} config={w.config} home={quote} look={look} audio={audio.audio} close={close}/>:<p>{audio.error||appearanceError||error||'Loading local settings…'}</p>}</Modal>
+    :panel==='audio'?<Modal title="Audio" close={close}><AudioPanel controls={audio} online={caps.online}/></Modal>
+    :recap&&metrics?<Modal title="Session recap" close={close}>
       <p>{recap.config.mode} · {new Date(recap.started).toLocaleString()}</p>
       {feedback&&w.recap===recap.id&&<p role="status" className="focus-finished">{feedback}</p>}
       {recap.config.priority&&<h3>{recap.config.priority}</h3>}
@@ -154,7 +160,7 @@ function App(){
       <p>Start from Home, or open Focus to choose a mode and priority. Reset saves partial time and prepares a fresh segment. Between phases, the session closes after 20 minutes of inactivity.</p>
       <h3>Keyboard</h3><p>Use Tab and Shift+Tab to move, Enter or Space to activate buttons, and Escape to close panels.</p>
       <label className="check"><input type="checkbox" checked={quote} onChange={()=>send('quote')}/>Show Home quote</label>
-      <h3>Local guest edition · 0.1.0</h3><p>Account entry, cross-device sync, audio providers and shared rooms are unsupported in this edition.</p>
+      <h3>Local guest edition · 0.1.0</h3><p>Account entry, cross-device sync and shared rooms are unsupported in this edition.</p>
       <p>Stillwater Basin and the Procus mark are original CC0 artwork. DM Sans and Space Mono use the SIL Open Font License.</p>
       <div className="links"><a href="./provenance.json" target="_blank" rel="noreferrer">Asset credits</a><a href="https://github.com/21Blix/procus/issues" target="_blank" rel="noreferrer">Feedback</a><a href="https://github.com/21Blix/procus/releases" target="_blank" rel="noreferrer">Releases</a></div>
     </Modal>:null}

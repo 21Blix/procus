@@ -9,16 +9,18 @@ import {audioReady,chime} from './capabilities'
 export function useAppearance(view:View){
   const [look,setLook]=useState(defaultLook),[uploads,setUploads]=useState<LocalScene[]>([]),[error,setError]=useState('')
   const initialView=useRef(view)
+  const [hydrated,setHydrated]=useState(false)
   useEffect(()=>{
     let launched=false
     const settings=liveQuery(readLook).subscribe({next:p=>{
       setLook(p)
+      setHydrated(true)
       if(!launched){launched=true;if(p.shuffle)void shuffleScene(initialView.current).catch(e=>setError(String(e)))}
     },error:e=>setError(String(e))})
     const files=liveQuery(()=>db.scenes.toArray()).subscribe({next:setUploads,error:e=>setError(String(e))})
     return()=>{settings.unsubscribe();files.unsubscribe()}
   },[])
-  return {look,uploads,error}
+  return {look,uploads,error,hydrated}
 }
 export function useFeedback(active:Session|null,history:Session[],zone:string,look:Look){
   const previous=useRef<{id:string,completed:number}|null>(null)
