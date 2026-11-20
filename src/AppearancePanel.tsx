@@ -18,8 +18,8 @@ function PercentSlider({label,value,save}:{label:string,value:number,save:(n:num
     const n=e.currentTarget.valueAsNumber;setDraft(n);save(n/100)
   }}/></label>
 }
-type Props={look:Look,view:View,model:Projection,scenes:Scene[],uploads:LocalScene[],caps:Capabilities,homeQuote:boolean,toggleQuote:()=>void,clear:()=>void}
-export default function AppearancePanel({look,view,model,scenes,uploads,caps,homeQuote,toggleQuote,clear}:Props){
+type Props={look:Look,view:View,model:Projection,scenes:Scene[],uploads:LocalScene[],caps:Capabilities,homeQuote:boolean,openTimer:()=>void,toggleQuote:()=>void,clear:()=>void}
+export default function AppearancePanel({look,view,model,scenes,uploads,caps,homeQuote,openTimer,toggleQuote,clear}:Props){
   const [section,sectionTo]=useState<Section>(sections.includes(look.destination as Section)?look.destination as Section:look.last)
   const [target,setTarget]=useState(view),[preview,setPreview]=useState(look.scene[view]),[filter,setFilter]=useState('All')
   const [sample,setSample]=useState(50),[sampleFace,setSampleFace]=useState(look.face)
@@ -49,6 +49,7 @@ export default function AppearancePanel({look,view,model,scenes,uploads,caps,hom
     <div className="section-picker"><Choice label="Settings category" options={sections} value={section} onChange={s=>choose(s as Section)}/></div>
     <section className="settings-content" aria-label={section}><h3>{section}</h3>
     {section==='Timer display'&&<>
+      <button onClick={openTimer}>Focus duration, breaks and study goal</button>
       <label>Preview progress · {sample}%<input type="range" min="0" max="100" value={sample} onChange={e=>setSample(+e.target.value)}/></label>
       <div className="render-grid">{renderers.map(style=><button key={style} aria-label={style+' renderer'} aria-pressed={look.renderer===style} onClick={()=>save('renderer',style)}>
         <div style={typeStyle(look)}><TimerDisplay preview style={style} digits={look.digits} model={sampleModel}/></div><strong>{style}</strong></button>)}</div>

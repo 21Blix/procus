@@ -5,7 +5,7 @@ import type {Look} from './appearance'
 import type {AudioSettings} from './sound'
 import type {LocalScene,MediaFile} from './appearance-store'
 import {clock,command,current,duration,elapsed,IDLE,preset,reconcile,start,type Clock,type Command,type Config,type Session} from './timer'
-export type Workspace={key:string,revision:number,active:Session|null, recap:string|null, config:Config, showQuote?:boolean,currentTask?:string|null,zone?:string,celebrate?:boolean}
+export type Workspace={key:string,revision:number,active:Session|null, recap:string|null, config:Config, studyGoalMinutes?:number, showQuote?:boolean,currentTask?:string|null,zone?:string,celebrate?:boolean}
 class Local extends Dexie{
   workspace!:Table<Workspace,string>
   history!:Table<Session,string>
@@ -35,7 +35,13 @@ class Local extends Dexie{
 export const db=new Local()
 export const initial=():Workspace=>({key:'guest',revision:0,active:null,recap:null,config:preset('Pomodoro')})
 export const read=async()=>await db.workspace.get('guest')??initial()
-export type Intent=Command|'start'|'tick'|'done'|'activity'|'settings'|'quote'
+export function saveTimerSettings(config:Config,studyGoalMinutes?:number){
+  return db.transaction('rw',db.workspace,async()=>{
+    const w=await read()
+    await db.workspace.put({...w,revision:w.revision+1,config,studyGoalMinutes})
+  })
+}
+export type Intent=Command|'start'|'tick'|'done'|'activity'|'quote'
 export function due(s:Session,now:number){
   return (s.anchor!==null && elapsed(s,now)>=duration(s))||(s.idle!==null && now>=s.idle)
 }
@@ -48,10 +54,6 @@ export async function change(expected:number,intent:Intent,config?:Config,phase?
     if(w.revision!==expected)return
     if(w.active && due(w.active,now))reconcile(w.active,now)
     else if(intent==='tick')return
-    else if(intent==='settings'){
-      if(w.active||!config)return
-      w.config=config
-    }
     else if(intent==='quote')w.showQuote=w.showQuote===false
     else if(intent==='done')w.recap=null
     else if(intent==='start'&&!w.active){

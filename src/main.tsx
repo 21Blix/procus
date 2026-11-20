@@ -1,7 +1,7 @@
 import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {liveQuery} from 'dexie'
-import {change,db,due,initial,read,type Intent} from './local'
+import {change,db,due,initial,read,saveTimerSettings,type Intent} from './local'
 import {current,defaults,phases,preset,streak,totals,type Config,type Mode,type Session} from './timer'
 import '@fontsource/dm-sans/latin-400.css'
 import '@fontsource/dm-sans/latin-700.css'
@@ -40,14 +40,25 @@ function Modal({title,close,children}:{title:string,close:()=>void,children:Reac
   return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close()}}>
     <header><h2 id="dialog-title">{title}</h2><button aria-label="Close dialog" onClick={close}>×</button></header>{children}</dialog>
 }
-function Editor({config,save}:{config:Config,save:(c:Config)=>void}){
+function studyPlan(goal:number|undefined,focus:number|undefined){
+  if(!goal||!Number.isSafeInteger(goal)||goal<1)return ''
+  if(focus===undefined)return goal+' min goal · Choose a timed mode to calculate sessions.'
+  if(!Number.isInteger(focus)||focus<1||focus>1440)return ''
+  const count=Math.ceil(goal/focus),last=goal%focus
+  return goal+' min goal · '+count+' focus '+(count===1?'session':'sessions')+' at '+focus+' min'+(last?' ('+last+' min needed in the last session)':'')
+}
+function Editor({config,goal,active,close}:{config:Config,goal?:number,active:boolean,close:()=>void}){
   const [draft,set]=useState(config)
-  return <form onSubmit={e=>{e.preventDefault();save(draft)}}>
+  const [target,setTarget]=useState(goal?.toString()??''),[error,setError]=useState('')
+  return <form onSubmit={async e=>{e.preventDefault();try{await saveTimerSettings(draft,target?Number(target):undefined);close()}catch(e){setError(String(e))}}}>
+    {active&&<p>Duration changes apply to your next new session.</p>}
     <label>Timer mode<select value={draft.mode} onChange={e=>set({...preset(e.target.value as Mode),priority:draft.priority})}>{Object.keys(defaults).filter(m=>m!=='ETA').map(m=><option key={m}>{m}</option>)}</select></label>
     {Object.entries(draft.minutes).map(([name,value])=><label key={name}>{name} minutes<input type="number" min="1" max="1440" step="1" required value={value||''} onChange={e=>set({...draft,minutes:{...draft.minutes,[name]:Number(e.target.value)}})}/></label>)}
     {draft.mode!=='Stopwatch'&&<label className="check"><input type="checkbox" checked={draft.auto} onChange={e=>set({...draft,auto:e.target.checked})}/>{draft.mode==='Countdown'?'Repeat countdown':'Start next phase automatically'}</label>}
+    <label>Study goal in minutes (optional)<input type="number" min="1" max={Number.MAX_SAFE_INTEGER} step="1" value={target} onChange={e=>setTarget(e.target.value)}/></label>
+    <output aria-live="polite">{studyPlan(Number(target),draft.minutes.Focus)}</output>
     <label>Session priority<input maxLength={160} value={draft.priority} onChange={e=>set({...draft,priority:e.target.value})} placeholder="Optional"/></label>
-    <button className="primary">Apply settings</button></form>
+    {error&&<p role="alert">{error}</p>}<button className="primary">Apply settings</button></form>
 }
 function App(){
   const audio=useWorkspaceAudio()
@@ -122,7 +133,8 @@ function App(){
       <div className="eyebrow">{date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div>
       {look.greeting!=='Hidden'&&<h1>{greeting}{look.name?', '+look.name:'.'}</h1>}
       <div className="home-clock" style={{...typeStyle(look),'--characters':clockText(date,look).length} as React.CSSProperties}><span>{look.flipClock?<Flip text={clockText(date,look)}/>:clockText(date,look)}</span></div>
-      <button className="primary" disabled={!ready} onClick={active?goFocus:play}>{active?'Return to focus':'Start focus'} <b aria-hidden="true">→</b></button>
+      <div className="actions"><button className="primary" disabled={!ready} onClick={active?goFocus:play}>{active?'Return to focus':'Start focus'} <b aria-hidden="true">→</b></button>
+      <button disabled={!ready} onClick={()=>setPanel('settings')}>Timer settings</button></div>
     </>:<>
       <div className="eyebrow">{view==='Ambient'?'Ambient':mode} <span> / </span> {phase}</div>
       <h1>{view==='Ambient'?scene.name:currentTask?.title||config.priority||'Focus time'}</h1>
@@ -130,10 +142,11 @@ function App(){
       {view==='Focus'&&active&&look.progress&&model.fraction!==null&&<progress aria-label="Phase progress" max={1} value={model.fraction}/>}
       {view==='Focus'&&active&&<Tallies theme={look.tally} count={active.segments.filter(s=>s.phase==='Focus'&&s.completed).length}/>}
       <div className="actions"><button className="primary" disabled={!ready} onClick={play}>{playLabel}</button>
-      {view==='Focus'&&!active&&<button onClick={()=>setPanel('settings')}>Timer settings</button>}
+      {view==='Focus'&&<button disabled={!ready} onClick={()=>setPanel('settings')}>Timer settings</button>}
       {view==='Focus'&&active&&<><button onClick={()=>send('reset')}>Reset</button>{phases(config).length>1&&<button onClick={()=>send('skip')}>Skip</button>}<button onClick={()=>send('end')}>End session</button></>}</div>
       {active&&view==='Focus'&&phases(config).length>1&&<label className="phase">Phase <select value={phase} onChange={e=>send('phase',undefined,e.target.value)}>{phases(config).map(p=><option key={p}>{p}</option>)}</select></label>}
     </>}
+    {!clear&&view!=='Ambient'&&w.studyGoalMinutes&&<small>{active&&'Session plan · '}{studyPlan(w.studyGoalMinutes,w.config.minutes.Focus)}</small>}
     </section>
     {look.streak&&<small className="dashboard-streak">{dayStreak} day streak</small>}
     {feedback&&!recap&&<p role="status" className="focus-finished">{feedback}</p>}
@@ -150,9 +163,9 @@ function App(){
       {recap.config.priority&&<h3>{recap.config.priority}</h3>}
       <dl>{[['Focus time',mmss(metrics.work,true)],['Break time',mmss(metrics.rest,true)],['Completed focus timers',metrics.completed],['Tasks checked',metrics.tasks],['Day streak',streak(history,recap.ended!,recap.zone)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <p>Saved on this device</p><div className="actions">{!active&&<button className="primary" onClick={()=>{setPanel('');goFocus();void send('start',continueConfig)}}>Continue</button>}<button onClick={close}>Done</button></div>
-    </Modal>:panel==='settings'?<Modal title="Timer settings" close={close}><Editor config={config} save={async c=>{await send('settings',c);close()}}/></Modal>
+    </Modal>:panel==='settings'?<Modal title="Timer settings" close={close}><Editor config={w.config} goal={w.studyGoalMinutes} active={!!active} close={close}/></Modal>
     :caps.mini?<Modal title="Narrow timer" close={()=>caps.setMini(false)}><p>{phase}{look.pipTask&&config.priority?' · '+config.priority:''}</p><div style={typeStyle(look)}><TimerDisplay model={model} style="Digits"/></div><button onClick={play}>{playLabel}</button></Modal>
-    :panel==='appearance'?<Modal title="Workspace settings" close={close}><Suspense fallback={<p>Loading settings…</p>}><AppearancePanel view={view} model={model} look={look} scenes={scenes} uploads={uploads} caps={caps} homeQuote={quote} toggleQuote={()=>void send('quote')} clear={()=>{close();setClear(true)}}/></Suspense></Modal>
+    :panel==='appearance'?<Modal title="Workspace settings" close={close}><Suspense fallback={<p>Loading settings…</p>}><AppearancePanel view={view} model={model} look={look} scenes={scenes} uploads={uploads} caps={caps} homeQuote={quote} openTimer={()=>setPanel('settings')} toggleQuote={()=>void send('quote')} clear={()=>{close();setClear(true)}}/></Suspense></Modal>
     :panel==='history'?<Modal title="Session history" close={close}>{history.length?history.map(s=><button className="history-row" key={s.id} onClick={()=>setPanel('recap/'+s.id)}>{s.config.priority||s.config.mode}<small>{new Date(s.started).toLocaleString()} · {mmss(totals(s).work,true)} focus</small></button>):<p>Your completed sessions will appear here.</p>}</Modal>
     :['tasks','notebook','stats'].includes(panel)?<Modal title={{tasks:'Priorities',notebook:'Notebook',stats:'Statistics'}[panel]!} close={close}>
       <Suspense fallback={<p>Loading local workspace…</p>}>{!ready?<p>Loading local history…</p>:panel==='tasks'?<Tasks tasks={tasks} w={w} history={history} now={now} startETA={()=>{void send('start',preset('ETA'));close();goFocus()}}/>:panel==='notebook'?<Notebook/>:<Stats ledger={ledger} open={openRecap}/>}</Suspense></Modal>
