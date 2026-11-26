@@ -1,4 +1,16 @@
 node_modules/
 dist/
+dist-sync/
 test-results/
 playwright-report/
+*-debug.log
+.firebase/
+test-results-sync/
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.wrangler/
+firebase-adminsdk-*.json
+*-firebase-adminsdk-*.json

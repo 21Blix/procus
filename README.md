@@ -76,7 +76,7 @@ In desktop Edge, native Document PiP reflected the advancing timer and the task-
 
 The browser test first warms the cache, disables networking on the entire browser context, reloads Home, configures a one-minute Pomodoro and starts a session. It pauses, switches to Ambient, resumes, reloads mid-interval, finishes two work blocks and a short break, ends the session and reopens its recap after another reload. It verifies two minutes of work, one minute of break, two completions, zero task events and one qualifying day, then starts a new session with Continue.
 
-The browser suite observes requests and rejects anything outside the local static-file allowlist, including WebSockets. The guest code and lockfile have no Firebase SDK. For the verified guest trace and two-tab command races the logical operation counts are **0 Auth calls, 0 Firestore reads, 0 writes, 0 deletes and 0 listener attaches**. These are application-level counts. Static shell downloads and local IndexedDB transactions are separate. There are no Firebase integration tests in this milestone and no credentials or Firebase project settings to configure.
+The guest browser suite observes requests and rejects anything outside the local static-file allowlist, including WebSockets. For the verified guest trace and two-tab command races the logical operation counts are **0 Auth calls, 0 Firestore reads, 0 writes, 0 deletes and 0 listener attaches**. Static shell downloads and local IndexedDB transactions are separate. The account integration suite below runs against loopback emulators.
 
 The personal-tools browser fixture adds four priorities and gives one parent two open subtasks estimated at 10 and 15 minutes. The parent starts a 25-minute ETA timer. The fixture attributes one minute to the parent and three to a child, pauses for ten minutes, checks the child, undoes and rechecks it, and deletes its task row. A second timer completes naturally after one minute. The downloaded records total **5 focus minutes, 1 completed timer and 1 credited task**. The trend shows 5 minutes and the calendar shows 0.0833 hours or 1 timer at its display precision. Reopening Stats twice and exporting the ledger both run offline.
 
@@ -86,4 +86,56 @@ The notebook fixture saves bold text with a combining accent, a family emoji and
 
 [Asset manifest](public/provenance.json) lists the distributed artwork and font licenses. Regenerate the original Stillwater Basin scene with `node scripts/scene.mjs`.
 
-Account entry, Firebase sync, cross-device notebook conflict exchange, shared rooms, audio mixing and external providers are unsupported. The ledger export covers recorded activity. Full workspace import and transfer belong to F20. Guest history loads atomically from IndexedDB. Loading, empty history and a period with zero activity have separate UI states. Partial cloud history is unsupported. Physical-device sleep, screen readers and browsers outside the automated Chromium-family run still need manual verification.
+Shared rooms are unsupported. Physical-device sleep, screen readers and browsers outside the automated Chromium-family run still need manual verification.
+
+## F20 and F23 personal sync
+
+Use **Account and data** from the top bar on localhost. Choose email/password or enter a test email and choose **Use Google emulator identity**. The latter uses the Auth emulator's Google provider credential flow. Verification and password reset links are available through the local Auth emulator. On Cloudflare Pages, set VITE_ACCOUNT_MODE=live and supply VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID and VITE_FIREBASE_APP_ID in the Production build environment. Enable Email/Password and Google in Firebase Auth, authorize the live hostname, and publish firebase/firestore.rules to the matching default Firestore database. Rebuild after changing variables. Hosted accounts use Google popup or email/password sign-in. Guest use and local backups remain available.
+
+Each UID has its own IndexedDB workspace. Signing out keeps that UID's queue for the next sign-in. On a shared device, choose **Remove this account from this device** to discard its browser data after confirmation. Export a version 1 backup before removal to keep downloaded records. Import merges into the open workspace and saves overwritten versions as conflict copies. A backup can transfer guest work into a signed-in account. Uploads, notification permissions and running timers stay on the device. A paused timer can be sent and claimed explicitly through the account panel.
+
+### Start locally
+
+Tested with Node 24, Java 21 on PATH, Firebase CLI 15.33.0 and Microsoft Edge on Windows. Install the CLI with `npm.cmd install --global firebase-tools@15.33.0` if needed. Run these commands from the repository root, leaving the emulator running in the first terminal.
+
+```powershell
+npm.cmd ci
+npm.cmd run emulators
+```
+
+In a second terminal, start the offline-capable build, then open the printed loopback URL.
+
+```powershell
+npm.cmd run build
+npm.cmd start
+```
+
+### Verify
+
+```powershell
+npm.cmd test
+npm.cmd run test:e2e
+npx.cmd --no-install playwright test --config tests/sync.config.ts
+```
+
+The last command uses the running emulators. With emulator ports free, `npm.cmd run test:sync` starts a disposable Auth/Firestore pair, runs that same suite, and shuts it down. The demo project is `demo-procus`, with Auth on 9099 and Firestore on 8080. All browser scenarios use separate local browser contexts for devices. The tests cover cross-owner read and write denial, provider identity, tab failover with Web Locks and IndexedDB leases, disjoint edits, competing notebook copies, Unicode chunks, lost acknowledgements, offline deletion, queued sign-out, interrupted restore, manual quota retry, timer handoff, backup import and resumable erasure.
+
+### Measured logical Firestore operations
+
+| Flow and observing client | Reads | Writes | Deletes | New listeners | Queries |
+|---|---:|---:|---:|---:|---:|
+| Unchanged account reopen | 1 | 0 | 0 | 1 | 0 |
+| Flush three changed records, sender | 3 | 5 | 0 | 0 | 0 |
+| Bootstrap 1,000 finalized sessions, fresh device | 1,001 | 0 | 0 | 1 | 8 |
+| Offer a paused timer | 1 | 1 | 0 | 0 | 0 |
+| Claim the offered timer | 2 | 1 | 0 | 0 | 1 |
+| Erase test account up to injected interruption | 2 | 1 | 1 | 0 | 1 |
+| Resume erasure for remaining fixture data | 11 | 0 | 6 | 0 | 7 |
+
+The three-record flush reads the transaction head, the writer receipt and the server-confirmed listener update. It writes three data documents, the head and the receipt. Replaying the accepted batch after an injected lost acknowledgement committed **zero additional writes**. The bootstrap fetched 128 records per full page. After an interruption at the first durable page, the restarted client read the remaining **872 records**. Handoff and erasure figures cover the commands themselves. The erasure counts include empty end-of-collection queries at one logical read each. Account reauthentication, Auth identity deletion, fixture setup, SDK transport traffic and dependent security-rule or index reads are outside the Firestore figures.
+
+### Scope and remaining gaps
+
+Live Google OAuth and production sync await verification on the configured deployment. Room sync and production billing measurements remain unsupported. Quota denial uses an injected SDK error followed by a real emulator retry. Rules denials use real emulator credentials. The emulator does not reproduce production quotas or chargeable rule evaluations. Private tombstones and superseded chunks remain until account erasure. Erasure retains one content-free freeze marker to reject stale writes. Other offline browsers can still hold local copies until their users remove them. Backups cover downloaded records and exclude media archives. This milestone adds no redistributed media.
+
+Initial hydration loads all record types in revision order. Large histories can delay newer preferences. The account panel shows sync progress and Stats labels the downloaded portion during hydration. Timer handoff accepts snapshots up to 128 KiB. Notebook conflicts preserve complete draft variants for manual reconciliation. Dependency installation reported four high-severity audit findings; dependency remediation remains open.

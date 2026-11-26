@@ -19,6 +19,7 @@ export default function Notebook(){
   const backupNext=useRef(false)
   useEffect(()=>{
     let alive=true, instance:Editor|undefined,revision=0,queue=Promise.resolve(),sequence=0,pending=0
+    let remote:{unsubscribe:()=>void}|undefined
     const warn=(e:BeforeUnloadEvent)=>{if(pending){e.preventDefault();e.returnValue=''}}
     addEventListener('beforeunload',warn)
     const variants=liveQuery(()=>db.notes.filter(n=>n.id!=='main').toArray()).subscribe({next:n=>setCopies(n),error:e=>setStatus(String(e))})
@@ -47,8 +48,14 @@ export default function Notebook(){
         onUpdate:({editor})=>{count(textCounts(editor.getText({blockSeparator:'\n'})));save(editor.getJSON(),backupNext.current);backupNext.current=false}
       })
       count(textCounts(instance.getText({blockSeparator:'\n'})));setEditor(instance);setStatus('Saved on this device')
+      if(db.uid)remote=liveQuery(()=>db.notes.get('main')).subscribe(note=>{
+        if(!alive||pending||!instance||!note||note.revision===revision)return
+        revision=note.revision
+        instance.commands.setContent(note.content,{emitUpdate:false})
+        count(textCounts(instance.getText({blockSeparator:'\n'})))
+      })
     }).catch(e=>{if(alive)setStatus(String(e))})
-    return()=>{alive=false;instance?.destroy();variants.unsubscribe();removeEventListener('beforeunload',warn)}
+    return()=>{alive=false;remote?.unsubscribe();instance?.destroy();variants.unsubscribe();removeEventListener('beforeunload',warn)}
   },[])
   function indent(delta:number){
     if(!editor)return

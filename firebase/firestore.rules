@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function head() { return /databases/$(database)/documents/users/$(uid)/sync/head; }
+      function revision() { return exists(head()) ? get(head()).data.revision : 0; }
+      function live() { return !exists(head()) || !get(head()).data.erasing; }
+      function recentLogin() { return request.auth.token.auth_time * 1000 > request.time.toMillis() - 300000; }
+      match /sync/head {
+        allow get: if owner();
+        allow create, update: if owner() && live() &&
+          request.resource.data.keys().hasOnly(['revision','writer','sequence','erasing']) &&
+          request.resource.data.revision is int && request.resource.data.revision == revision()+1 &&
+          request.resource.data.writer is string && request.resource.data.writer.size() <= 64 &&
+          request.resource.data.sequence is int && request.resource.data.erasing is bool &&
+          (request.resource.data.erasing ? recentLogin() :
+            getAfter(/databases/$(database)/documents/users/$(uid)/receipts/$(request.resource.data.writer)).data.sequence == request.resource.data.sequence);
+      }
+      match /receipts/{writer} {
+        allow read: if owner();
+        allow create, update: if owner() && live() &&
+          request.resource.data.keys().hasOnly(['sequence','revision']) &&
+          request.resource.data.sequence is int && request.resource.data.sequence == (resource == null ? 1 : resource.data.sequence+1) &&
+          request.resource.data.revision == revision()+1 && getAfter(head()).data.writer == writer &&
+          getAfter(head()).data.revision == request.resource.data.revision;
+        allow delete: if owner() && !live();
+      }
+      match /handoffs/{id} {
+        allow read: if owner();
+        allow create: if owner() && live() && request.resource.data.keys().hasOnly(['schemaVersion','state','json','claim']) &&
+          request.resource.data.schemaVersion == 1 && request.resource.data.state == 'available' &&
+          request.resource.data.claim == '' && request.resource.data.json is string && request.resource.data.json.size() <= 131072;
+        allow update: if owner() && live() && resource.data.state == 'available' && request.resource.data.state == 'claimed' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','claim']) && request.resource.data.claim is string && request.resource.data.claim.size() == 36;
+        allow delete: if owner() && !live();
+      }
+      match /data/{id} {
+        allow read: if owner();
+        allow create, update: if owner() && live() && id.size() <= 1000 &&
+          request.resource.data.keys().hasOnly(['schemaVersion','revision','kind','key','deleted','json','codec']) &&
+          (!('codec' in request.resource.data) || request.resource.data.codec == 'chunks-v1') &&
+          request.resource.data.schemaVersion == 1 && request.resource.data.revision == revision()+1 &&
+          getAfter(head()).data.revision == request.resource.data.revision && !getAfter(head()).data.erasing &&
+          request.resource.data.kind in ['workspace','look','audio','notes','tasks','history','completions'] &&
+          request.resource.data.key is string && id == request.resource.data.kind + '~' + request.resource.data.key &&
+          request.resource.data.deleted is bool && request.resource.data.json is string && request.resource.data.json.size() <= 131072;
+        allow delete: if owner() && !live();
+      }
+      match /chunks/{id} {
+        allow read: if owner();
+        allow create: if owner() && live() && id.matches('[a-f0-9]{64}') &&
+          request.resource.data.keys().hasOnly(['schemaVersion','text']) && request.resource.data.schemaVersion == 1 &&
+          request.resource.data.text is string && request.resource.data.text.size() <= 16384;
+        allow delete: if owner() && !live();
+      }
+    }
+  }
+}

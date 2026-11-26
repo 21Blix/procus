@@ -1,12 +1,14 @@
 import Dexie,{type Table} from 'dexie'
+import {workspaceName} from './sync/config'
 import {estimate,type Task,type Completion} from './tasks'
 import type {Note} from './note-model'
 import type {Look} from './appearance'
 import type {AudioSettings} from './sound'
+import {journal,type Edit} from './sync/records'
 import type {LocalScene,MediaFile} from './appearance-store'
 import {clock,command,current,duration,elapsed,IDLE,preset,reconcile,start,type Clock,type Command,type Config,type Session} from './timer'
 export type Workspace={key:string,revision:number,active:Session|null, recap:string|null, config:Config, studyGoalMinutes?:number, showQuote?:boolean,currentTask?:string|null,zone?:string,celebrate?:boolean}
-class Local extends Dexie{
+export class Local extends Dexie{
   workspace!:Table<Workspace,string>
   history!:Table<Session,string>
   tasks!:Table<Task,string>
@@ -17,8 +19,11 @@ class Local extends Dexie{
   media!:Table<MediaFile,string>
   alerts!:Table<{id:string},string>
   audio!:Table<{id:string,value:AudioSettings},string>
-  constructor(){
-    super('procus.guest')
+  outbox!:Table<Edit,string>
+  syncMeta!:Table<{id:string,value:any},string>
+  conflicts!:Table<{id:string,edit:Edit,at:number},string>
+  constructor(readonly uid:string|null=null){
+    super(uid?workspaceName(uid):'procus.guest')
     this.version(1).stores({workspace:'key',history:'id,ended'})
     this.version(2).stores({tasks:'id,parent',completions:'id,&taskId',notes:'id'}).upgrade(async tx=>{
       const w:Workspace|undefined=await tx.table('workspace').get('guest')
@@ -30,9 +35,14 @@ class Local extends Dexie{
     })
     this.version(3).stores({look:'id',scenes:'id',media:'id',alerts:'id'})
     this.version(4).stores({audio:'id'})
+    this.version(5).stores({outbox:'id',syncMeta:'id',conflicts:'id'})
+    if(uid)this.use({stack:'dbcore',name:'durable-outbox',level:10,create:journal})
   }
 }
-export const db=new Local()
+export let db=new Local()
+// Called only before the React workspace mounts. Identity transitions reload
+// the document so old subscriptions, blob URLs and audio cannot cross accounts.
+export function openAccount(uid:string){db.close();db=new Local(uid)}
 export const initial=():Workspace=>({key:'guest',revision:0,active:null,recap:null,config:preset('Pomodoro')})
 export const read=async()=>await db.workspace.get('guest')??initial()
 export function saveTimerSettings(config:Config,studyGoalMinutes?:number){
@@ -85,5 +95,5 @@ export async function change(expected:number,intent:Intent,config?:Config,phase?
     w.revision++
     await db.workspace.put(w)
   })
-  return navigator.locks? navigator.locks.request('procus.guest.writer',commit):commit()
+  return navigator.locks? navigator.locks.request(db.name+'.writer',commit):commit()
 }

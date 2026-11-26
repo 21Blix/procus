@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "preview:sync-test": "vite build --config tests/sync-vite.config.ts && node scripts/cache-shell.mjs dist-sync && vite preview --outDir dist-sync --host 127.0.0.1 --port 4193 --strictPort",
+    "emulators": "firebase emulators:start --config firebase.local.json --project demo-procus --only auth,firestore",
+    "test:sync": "firebase emulators:exec --config firebase.local.json --project demo-procus --only auth,firestore \"playwright test --config tests/sync.config.ts\"",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build && node scripts/cache-shell.mjs",
     "start": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
@@ -23,6 +26,7 @@
     "@tiptap/extension-unique-id": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
     "dexie": "^4.2.0",
+    "firebase": "^13.4.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

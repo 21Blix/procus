@@ -1,5 +1,6 @@
 import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
+import {accountsEnabled,authMarker} from './sync/config'
 import {liveQuery} from 'dexie'
 import {change,db,due,initial,read,saveTimerSettings,type Intent} from './local'
 import {current,defaults,phases,preset,streak,totals,type Config,type Mode,type Session} from './timer'
@@ -17,6 +18,7 @@ import {dayOf} from './ledger'
 import AudioPanel,{useWorkspaceAudio} from './AudioPanel'
 import SharePanel from './SharePanel'
 const AppearancePanel=lazy(()=>import('./AppearancePanel'))
+const AccountPanel=lazy(()=>import('./AccountPanel'))
 import type {Task,Completion} from './tasks'
 import {estimate} from './tasks'
 import type {Ledger} from './ledger'
@@ -62,6 +64,14 @@ function Editor({config,goal,active,close}:{config:Config,goal?:number,active:bo
 }
 function App(){
   const audio=useWorkspaceAudio()
+  const [accountStatus,setAccountStatus]=useState('Opening sync')
+  useEffect(()=>{
+    if(!db.uid)return
+    let alive=true
+    const poll=async()=>{const {sync}=await import('./sync/account');if(alive&&sync)setAccountStatus(sync.status)}
+    void poll();const timer=setInterval(poll,1000)
+    return()=>{alive=false;clearInterval(timer)}
+  },[])
   const [setupHash,setSetupHash]=useState(()=>location.hash.startsWith('#setup=')?location.hash:'')
   const [w,setW]=useState(initial), [history,setHistory]=useState<Session[]>([]),[ready,setReady]=useState(false)
   const [tasks,setTasks]=useState<Task[]>([]),[completions,setCompletions]=useState<Completion[]>([])
@@ -126,7 +136,7 @@ function App(){
     <Backdrop key={scene.id} scene={scene} upload={uploads.find(s=>s.id===scene.id)} motion={look.animate&&caps.visible&&!caps.reduced} opacity={look.opacities[scene.id]??1}/>
     <div className="scene-scrim" aria-hidden="true"/>
     <header className="mast"><div className="brand"><img src="./mark.svg" alt=""/>procus</div>
-    <button className="device" onClick={()=>setPanel('help')}><i/>Guest <span className="workspace-word">workspace</span> <span>·</span> {caps.online?'Local':'Offline'}</button></header>
+    <button className="device" onClick={()=>setPanel('account')}><i/>{db.uid?'Account':'Guest'} <span className="workspace-word">workspace</span> <span>·</span> {caps.online?(db.uid?accountStatus.split(' · ')[0]:'Local'):'Offline'}</button></header>
     {((view==='Home'&&quote)||(view==='Focus'&&look.quoteFocus))&&<aside className="quote">“{quoteFor(look.quoteGroup,dayOf(now,zone))}”</aside>}
     <section className="center" aria-label={view+' workspace'}>
     {view==='Home'?<>
@@ -156,6 +166,7 @@ function App(){
     </footer>
     {(error||appearanceError)&&<div className="error" role="alert">{error||appearanceError} <button onClick={()=>location.reload()}>Retry</button></div>}
     {setupHash||panel==='share setup'?<Modal title="Share setup" close={close}>{ready&&lookReady&&audio.hydrated?<SharePanel key={setupHash} hash={setupHash} config={w.config} home={quote} look={look} audio={audio.audio} close={close}/>:<p>{audio.error||appearanceError||error||'Loading local settings…'}</p>}</Modal>
+    :panel==='account'?<Modal title="Account and data" close={close}><Suspense fallback={<p>Opening account settings…</p>}><AccountPanel/></Suspense></Modal>
     :panel==='audio'?<Modal title="Audio" close={close}><AudioPanel controls={audio} online={caps.online}/></Modal>
     :recap&&metrics?<Modal title="Session recap" close={close}>
       <p>{recap.config.mode} · {new Date(recap.started).toLocaleString()}</p>
@@ -168,16 +179,22 @@ function App(){
     :panel==='appearance'?<Modal title="Workspace settings" close={close}><Suspense fallback={<p>Loading settings…</p>}><AppearancePanel view={view} model={model} look={look} scenes={scenes} uploads={uploads} caps={caps} homeQuote={quote} openTimer={()=>setPanel('settings')} toggleQuote={()=>void send('quote')} clear={()=>{close();setClear(true)}}/></Suspense></Modal>
     :panel==='history'?<Modal title="Session history" close={close}>{history.length?history.map(s=><button className="history-row" key={s.id} onClick={()=>setPanel('recap/'+s.id)}>{s.config.priority||s.config.mode}<small>{new Date(s.started).toLocaleString()} · {mmss(totals(s).work,true)} focus</small></button>):<p>Your completed sessions will appear here.</p>}</Modal>
     :['tasks','notebook','stats'].includes(panel)?<Modal title={{tasks:'Priorities',notebook:'Notebook',stats:'Statistics'}[panel]!} close={close}>
-      <Suspense fallback={<p>Loading local workspace…</p>}>{!ready?<p>Loading local history…</p>:panel==='tasks'?<Tasks tasks={tasks} w={w} history={history} now={now} startETA={()=>{void send('start',preset('ETA'));close();goFocus()}}/>:panel==='notebook'?<Notebook/>:<Stats ledger={ledger} open={openRecap}/>}</Suspense></Modal>
+      <Suspense fallback={<p>Loading local workspace…</p>}>{!ready?<p>Loading local history…</p>:panel==='tasks'?<Tasks tasks={tasks} w={w} history={history} now={now} startETA={()=>{void send('start',preset('ETA'));close();goFocus()}}/>:panel==='notebook'?<Notebook/>:<>{db.uid&&accountStatus!=='Synced'&&<p role="status">Showing downloaded history · {accountStatus}</p>}<Stats ledger={ledger} open={openRecap}/></>}</Suspense></Modal>
     :panel==='help'?<Modal title="Workspace help" close={close}>
       <p>Start from Home, or open Focus to choose a mode and priority. Reset saves partial time and prepares a fresh segment. Between phases, the session closes after 20 minutes of inactivity.</p>
       <h3>Keyboard</h3><p>Use Tab and Shift+Tab to move, Enter or Space to activate buttons, and Escape to close panels.</p>
       <label className="check"><input type="checkbox" checked={quote} onChange={()=>send('quote')}/>Show Home quote</label>
-      <h3>Local guest edition · 0.1.0</h3><p>Account entry, cross-device sync and shared rooms are unsupported in this edition.</p>
+      <h3>Local workspace</h3><button onClick={()=>setPanel('account')}>Account and data</button><p>{accountsEnabled?'Sign in to sync your workspace across devices.':'Guest work is saved on this device.'} Shared rooms are unsupported.</p>
       <p>Stillwater Basin and the Procus mark are original CC0 artwork. DM Sans and Space Mono use the SIL Open Font License.</p>
       <div className="links"><a href="./provenance.json" target="_blank" rel="noreferrer">Asset credits</a><a href="https://github.com/21Blix/procus/issues" target="_blank" rel="noreferrer">Feedback</a><a href="https://github.com/21Blix/procus/releases" target="_blank" rel="noreferrer">Releases</a></div>
     </Modal>:null}
   </main>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+async function boot(){
+  if(accountsEnabled&&localStorage.getItem(authMarker)){
+    await (await import('./sync/account')).initializeAccount()
+  }
+  createRoot(document.getElementById('root')!).render(<App/>)
+}
+void boot().catch(e=>{document.getElementById('root')!.textContent='Account could not open. Reload to retry. '+String(e)})
 if(import.meta.env.PROD && 'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error)
