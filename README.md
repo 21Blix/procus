@@ -86,9 +86,11 @@ The notebook fixture saves bold text with a combining accent, a family emoji and
 
 [Asset manifest](public/provenance.json) lists the distributed artwork and font licenses. Regenerate the original Stillwater Basin scene with `node scripts/scene.mjs`.
 
-Shared rooms are unsupported. Physical-device sleep, screen readers and browsers outside the automated Chromium-family run still need manual verification.
+Physical-device sleep, screen readers and browsers outside the automated Chromium-family run still need manual verification.
 
 ## F20 and F23 personal sync
+
+Invite-only shared timers have their own emulator instructions, event trace and cleanup procedure. [F22 rooms](docs/F22-rooms.md)
 
 Use **Account and data** from the top bar on localhost. Choose email/password or enter a test email and choose **Use Google emulator identity**. The latter uses the Auth emulator's Google provider credential flow. Verification and password reset links are available through the local Auth emulator. On Cloudflare Pages, set VITE_ACCOUNT_MODE=live and supply VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID and VITE_FIREBASE_APP_ID in the Production build environment. Enable Email/Password and Google in Firebase Auth, authorize the live hostname, and publish firebase/firestore.rules to the matching default Firestore database. Rebuild after changing variables. Hosted accounts use Google popup or email/password sign-in. Guest use and local backups remain available.
 
@@ -130,12 +132,12 @@ The last command uses the running emulators. With emulator ports free, `npm.cmd 
 | Offer a paused timer | 1 | 1 | 0 | 0 | 0 |
 | Claim the offered timer | 2 | 1 | 0 | 0 | 1 |
 | Erase test account up to injected interruption | 2 | 1 | 1 | 0 | 1 |
-| Resume erasure for remaining fixture data | 11 | 0 | 6 | 0 | 7 |
+| Resume erasure for remaining fixture data (including hosted-room lookup) | 12 | 0 | 6 | 0 | 7 |
 
 The three-record flush reads the transaction head, the writer receipt and the server-confirmed listener update. It writes three data documents, the head and the receipt. Replaying the accepted batch after an injected lost acknowledgement committed **zero additional writes**. The bootstrap fetched 128 records per full page. After an interruption at the first durable page, the restarted client read the remaining **872 records**. Handoff and erasure figures cover the commands themselves. The erasure counts include empty end-of-collection queries at one logical read each. Account reauthentication, Auth identity deletion, fixture setup, SDK transport traffic and dependent security-rule or index reads are outside the Firestore figures.
 
 ### Scope and remaining gaps
 
-Live Google OAuth and production sync await verification on the configured deployment. Room sync and production billing measurements remain unsupported. Quota denial uses an injected SDK error followed by a real emulator retry. Rules denials use real emulator credentials. The emulator does not reproduce production quotas or chargeable rule evaluations. Private tombstones and superseded chunks remain until account erasure. Erasure retains one content-free freeze marker to reject stale writes. Other offline browsers can still hold local copies until their users remove them. Backups cover downloaded records and exclude media archives. This milestone adds no redistributed media.
+Live Google OAuth and production sync await verification on the configured deployment. Production billing measurements remain unsupported. Quota denial uses an injected SDK error followed by a real emulator retry. Rules denials use real emulator credentials. The emulator does not reproduce production quotas or chargeable rule evaluations. Private tombstones and superseded chunks remain until account erasure. Erasure retains one content-free freeze marker to reject stale writes. Other offline browsers can still hold local copies until their users remove them. Backups cover downloaded records and exclude media archives. This milestone adds no redistributed media.
 
 Initial hydration loads all record types in revision order. Large histories can delay newer preferences. The account panel shows sync progress and Stats labels the downloaded portion during hydration. Timer handoff accepts snapshots up to 128 KiB. Notebook conflicts preserve complete draft variants for manual reconciliation. Dependency installation reported four high-severity audit findings; dependency remediation remains open.

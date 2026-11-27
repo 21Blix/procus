@@ -52,6 +52,11 @@ export async function eraseAccount(password:string,progress:(message:string)=>vo
       await batch.commit();eraseCounts.deletes+=page.size;count+=page.size;progress('Removed '+count+' '+name+' records')
     }
   }
+  const {owned,removeRoom}=await import('../rooms/service')
+  const roomClient={auth,cloud,user}
+  const roomId=await owned(roomClient)
+  eraseCounts.dataReads++
+  if(roomId){await removeRoom(roomClient,roomId);eraseCounts.deletes+=2;progress('Removed hosted room')}
   // Keep the content-free freeze marker: another offline device may still
   // hold an unexpired ID token. Identity deletion is the final remote step.
   await sync?.stop()

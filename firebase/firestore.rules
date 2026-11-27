@@ -1,8 +1,55 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function roomPath(id) { return /databases/$(database)/documents/rooms/$(id); }
+    function pointer(uid) { return /databases/$(database)/documents/roomOwners/$(uid); }
+    function activeAccount(uid) {
+      let head=/databases/$(database)/documents/users/$(uid)/sync/head;
+      return !exists(head) || !get(head).data.erasing;
+    }
+    function roomLive(r) { return request.time < r.created+duration.value(r.lifetime,'ms'); }
+    match /roomOwners/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['roomId']) && request.resource.data.roomId.matches('[a-f0-9]{32}') &&
+        getAfter(roomPath(request.resource.data.roomId)).data.hostUid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid && !existsAfter(roomPath(resource.data.roomId));
+    }
+    match /rooms/{id} {
+      function owner() { return request.auth != null && request.auth.uid == resource.data.hostUid; }
+      function shape(r) {
+        return r.keys().hasOnly(['hostUid','name','revision','phase','state','created','anchor','remaining','lifetime','commandId']) &&
+          r.name is string && r.name.size() > 0 && r.name.size() <= 64 &&
+          r.anchor == request.time && r.commandId.matches('[a-f0-9]{32}') &&
+          r.remaining is int && r.remaining >= 0 && r.remaining <= 1500000 &&
+          r.revision is int && r.phase in ['Focus','Break'] && r.state in ['ready','running','paused','ended'];
+      }
+      function transition(a,b) {
+        return (b.phase == a.phase && b.remaining <= a.remaining &&
+           (b.state == 'ended' || (b.state == 'paused' && a.state == 'running') ||
+            (b.state == 'running' && a.state in ['ready','paused'] && b.remaining == a.remaining))) ||
+           (b.phase != a.phase && b.state == 'running' &&
+            ((b.phase == 'Focus' && b.remaining == 1500000) || (b.phase == 'Break' && b.remaining == 300000)));
+      }
+      allow get: if request.auth != null && roomLive(resource.data);
+      allow create: if request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+        id.matches('[a-f0-9]{32}') && shape(request.resource.data) &&
+        request.resource.data.hostUid == request.auth.uid && activeAccount(request.auth.uid) &&
+        request.resource.data.created == request.time && request.resource.data.lifetime is int &&
+        request.resource.data.lifetime >= 60000 && request.resource.data.lifetime <= 86400000 &&
+        request.resource.data.revision == 0 && request.resource.data.state == 'ready' &&
+        request.resource.data.phase == 'Focus' && request.resource.data.remaining == 1500000 &&
+        getAfter(pointer(request.auth.uid)).data.roomId == id;
+      allow update: if owner() && roomLive(resource.data) && resource.data.state != 'ended' &&
+        shape(request.resource.data) && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['revision','state','phase','anchor','remaining','commandId']) &&
+        request.resource.data.revision == resource.data.revision+1 && request.resource.data.commandId != resource.data.commandId &&
+        transition(resource.data,request.resource.data);
+      allow delete: if owner() && !existsAfter(pointer(request.auth.uid)) &&
+        (resource.data.state == 'ended' || !roomLive(resource.data) || !activeAccount(request.auth.uid));
+    }
     match /users/{uid} {
-      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function owner() { return request.auth != null && request.auth.uid == uid && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
       function head() { return /databases/$(database)/documents/users/$(uid)/sync/head; }
       function revision() { return exists(head()) ? get(head()).data.revision : 0; }
       function live() { return !exists(head()) || !get(head()).data.erasing; }

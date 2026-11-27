@@ -14,3 +14,12 @@ test-results-sync/
 .wrangler/
 firebase-adminsdk-*.json
 *-firebase-adminsdk-*.json
+# Local Emulator Suite data exports
+firebase-export-*/
+firebase-export-metadata.json
+auth_export/
+firestore_export/
+
+# Local authentication keys and saved browser sessions
+serviceAccountKey.json
+playwright/.auth/

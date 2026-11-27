@@ -3,9 +3,9 @@ import {browserLocalPersistence,browserPopupRedirectResolver,connectAuthEmulator
 import {accountsEnabled,emulator,firebaseOptions} from './config'
 import {connectFirestoreEmulator,initializeFirestore,memoryLocalCache} from 'firebase/firestore'
 
-function connect(){
+function connect(name?:string){
   if(!accountsEnabled)throw Error('Accounts are unavailable on this deployment.')
-  const app=initializeApp(firebaseOptions)
+  const app=initializeApp(firebaseOptions,name)
   const auth=initializeAuth(app,{persistence:browserLocalPersistence,...(emulator?{}:{popupRedirectResolver:browserPopupRedirectResolver})})
   if(emulator)connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true})
   const cloud=initializeFirestore(app,{localCache:memoryLocalCache()})
@@ -14,6 +14,8 @@ function connect(){
 }
 let client:ReturnType<typeof connect>|undefined
 export const firebase=()=>client??=connect()
+let guest:ReturnType<typeof connect>|undefined
+export const roomGuest=()=>guest??=connect('procus-room-guest')
 // Official Auth emulator manual-credential flow. It issues a google.com
 // provider identity without loading Google's hosted OAuth or iframe scripts.
 export function googleTestCredential(input:string){

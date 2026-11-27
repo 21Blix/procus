@@ -64,3 +64,9 @@ dialog:has(.audio-panel){width:min(720px,calc(100% - 32px))}
 .share-panel fieldset{border:1px solid #667c94;border-radius:10px}
 .share-panel h4,.share-panel legend{text-transform:capitalize}
 @media(max-width:639px){dialog:has(.audio-panel){width:100%;max-width:100%;margin:auto 0 0;border-radius:18px 18px 0 0}}
+.room-panel{display:grid;gap:12px;margin-top:16px}
+.room-panel fieldset{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.room-panel label{width:100%;min-width:0}
+.room-panel input{min-width:0;width:100%;box-sizing:border-box}
+.room-panel h3,.room-panel p{margin:0;overflow-wrap:anywhere}
+.room-panel output{font-family:'Space Mono',monospace;font-variant-numeric:tabular-nums;font-size:clamp(36px,7vw,56px)}
