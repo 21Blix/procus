@@ -1,4 +1,4 @@
-import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react'
+import React,{lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {accountsEnabled,authMarker} from './sync/config'
 import {liveQuery} from 'dexie'
@@ -9,6 +9,7 @@ import '@fontsource/dm-sans/latin-700.css'
 import '@fontsource/space-mono/latin-400.css'
 import './style.css'
 import './appearance.css'
+import './motion.css'
 import {catalog,clockText,modes,projectTimer,quoteFor,liveStreak} from './appearance'
 import {Backdrop,useSceneLibrary} from './scene-media'
 import {Flip,Tallies,TimerDisplay,typeStyle} from './Display'
@@ -42,23 +43,38 @@ function onBackdrop(event:React.MouseEvent<HTMLDialogElement>){
   const bounds=dialog.getBoundingClientRect()
   return event.clientX<bounds.left||event.clientX>=bounds.right||event.clientY<bounds.top||event.clientY>=bounds.bottom
 }
-function Modal({title,close,children,layout='center',position,dismiss=close}:{title:string,close:()=>void,children:React.ReactNode,layout?:'center'|'tool'|'wide'|'workspace-menu'|'scene-menu',position?:PanelPosition,dismiss?:()=>void}){
+type ModalProps={
+  title:string
+  close:()=>void
+  children:React.ReactNode
+  layout?:'center'|'tool'|'wide'|'workspace-menu'|'scene-menu'
+  position?:PanelPosition
+  dismiss?:()=>void
+  active?:boolean
+  contentKey?:number
+}
+function Modal({title,close,children,layout='center',position,dismiss=close,active=true,contentKey}:ModalProps){
   const ref=useRef<HTMLDialogElement>(null)
   const backdropPress=useRef(false)
-  useEffect(()=>{
+  useLayoutEffect(()=>{
+    if(!active)return
     const el=ref.current!,invoker=document.activeElement
     el.showModal()
-    return()=>{el.close();if(invoker instanceof HTMLElement&&invoker.isConnected)invoker.focus({preventScroll:true})}
-  },[])
-  useEffect(()=>{
+    return()=>{
+      backdropPress.current=false
+      el.close()
+      if(invoker instanceof HTMLElement&&invoker.isConnected)invoker.focus({preventScroll:true})
+    }
+  },[active])
+  useLayoutEffect(()=>{
     const el=ref.current
-    if(!el)return
+    if(!active||!el)return
     if(position?.focus&&el.contains(position.focus)){
       position.focus.focus({preventScroll:true})
     }else if(!el.contains(document.activeElement))el.querySelector('button')?.focus()
     el.scrollTop=position?.scroll??0
-  },[title,position])
-  return <dialog ref={ref} className={'panel panel--'+layout} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close()}}
+  },[active,title,position])
+  return <dialog ref={ref} inert={!active} className={'panel panel--'+layout} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close()}}
     onPointerDown={e=>{backdropPress.current=e.isPrimary&&e.button===0&&onBackdrop(e)}}
     onPointerCancel={()=>{backdropPress.current=false}}
     onClick={e=>{
@@ -66,7 +82,24 @@ function Modal({title,close,children,layout='center',position,dismiss=close}:{ti
       backdropPress.current=false
       if(dismissFromBackdrop)dismiss()
     }}>
-    <header><h2 id="dialog-title">{title}</h2><button aria-label="Close dialog" onClick={close}>×</button></header>{children}</dialog>
+    <header><h2 id="dialog-title">{title}</h2><button aria-label="Close dialog" onClick={close}>×</button></header>
+    <React.Fragment key={contentKey}>{children}</React.Fragment></dialog>
+}
+function ModalPresence({children}:{children:React.ReactElement<ModalProps>|null}){
+  const last=useRef<React.ReactElement<ModalProps>|null>(null)
+  const contentKey=useRef(0)
+  const [,refresh]=useState(0)
+  useLayoutEffect(()=>{
+    if(children){last.current=React.cloneElement(children,{contentKey:contentKey.current});return}
+    if(!last.current)return
+    contentKey.current++
+    const remove=()=>{last.current=null;refresh(n=>n+1)}
+    if(!CSS.supports('overlay','auto')||!matchMedia('(prefers-reduced-motion: no-preference)').matches){remove();return}
+    // Keep the closed, inert dialog painted through its 120 ms CSS exit.
+    const timer=window.setTimeout(remove,140)
+    return()=>window.clearTimeout(timer)
+  },[children])
+  return children?React.cloneElement(children,{contentKey:contentKey.current}):last.current&&React.cloneElement(last.current,{active:false})
 }
 function studyPlan(goal:number|undefined,focus:number|undefined){
   if(!goal||!Number.isSafeInteger(goal)||goal<1)return ''
@@ -165,6 +198,13 @@ function App(){
   const scenes=useSceneLibrary(uploads)
   const assigned=scenes.find(s=>s.id===look.scene[view]),scene=assigned??catalog[0]
   const caps=useCapabilities(look,model,currentTask?.title||config.priority)
+  const workspaceCenter=useRef<HTMLElement>(null)
+  useLayoutEffect(()=>{
+    if(caps.reduced)return
+    const animation=workspaceCenter.current?.querySelectorAll<HTMLElement>('.eyebrow,h1,.actions,.phase,.study-goal')
+    const fades=Array.from(animation??[],el=>el.animate([{opacity:.4},{opacity:1}],{duration:220,easing:'ease-out'}))
+    return()=>fades.forEach(fade=>fade.cancel())
+  },[view,caps.reduced])
   const feedback=useFeedback(active,history,zone,look)
   const [clear,setClear]=useState(false)
   useEffect(()=>{
@@ -193,7 +233,7 @@ function App(){
     <header className="mast"><div className="brand"><img src="./mark.svg" alt=""/>procus</div>
     <button className="device profile-trigger" aria-label="Your workspace" title={db.uid?'Account workspace':'Guest workspace'} aria-haspopup="dialog" onClick={()=>setPanel('workspace')}><WorkspaceIcon name="Account"/></button></header>
     {((view==='Home'&&quote)||(view==='Focus'&&look.quoteFocus))&&<aside className="quote">“{quoteFor(look.quoteGroup,dayOf(now,zone))}”</aside>}
-    <section className="center" aria-label={view+' workspace'}>
+    <section ref={workspaceCenter} className="center" aria-label={view+' workspace'}>
     {view==='Home'?<>
       <div className="eyebrow">{date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div>
       {look.greeting!=='Hidden'&&<h1>{greeting}{look.name?', '+look.name:'.'}</h1>}
@@ -223,7 +263,7 @@ function App(){
       </nav>
     </footer>
     {(error||appearanceError)&&<div className="error" role="alert">{error||appearanceError} <button onClick={()=>location.reload()}>Retry</button></div>}
-    {setupHash||panel==='share setup'?<Modal title="Share setup" close={close}>{ready&&lookReady&&audio.hydrated?<SharePanel key={setupHash} hash={setupHash} config={w.config} home={quote} look={look} audio={audio.audio} close={close}/>:<p>{audio.error||appearanceError||error||'Loading local settings…'}</p>}</Modal>
+    <ModalPresence>{setupHash||panel==='share setup'?<Modal title="Share setup" close={close}>{ready&&lookReady&&audio.hydrated?<SharePanel key={setupHash} hash={setupHash} config={w.config} home={quote} look={look} audio={audio.audio} close={close}/>:<p>{audio.error||appearanceError||error||'Loading local settings…'}</p>}</Modal>
     :invite!==null||panel==='rooms'?<Modal title="Rooms" close={close}><Suspense fallback={<p>Opening rooms…</p>}><RoomPanel key={invite} invite={invite} close={close}/></Suspense></Modal>
     :panel==='workspace'?<Modal title="Your workspace" close={close} layout="workspace-menu">
       <p>{db.uid?'Signed in':'Guest workspace'} · {caps.online?(db.uid?accountStatus.split(' · ')[0]:'Saved on this device'):'Offline'}</p>
@@ -262,7 +302,7 @@ function App(){
       </div>
       <p>Stillwater Basin and the Procus mark are original CC0 artwork. DM Sans and Space Mono use the SIL Open Font License.</p>
       <div className="links"><a href="./provenance.json" target="_blank" rel="noreferrer">Asset credits</a><a href="https://github.com/21Blix/procus/issues" target="_blank" rel="noreferrer">Feedback</a><a href="https://github.com/21Blix/procus/releases" target="_blank" rel="noreferrer">Releases</a></div>
-    </Modal>:null}
+    </Modal>:null}</ModalPresence>
   </main>
 }
 async function boot(){

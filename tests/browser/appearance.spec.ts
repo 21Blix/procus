@@ -34,6 +34,79 @@ async function category(p:Page,name:string){
 }
 async function close(p:Page){await button(p,'Close dialog').click();await expect(p.getByRole('dialog')).toBeHidden()}
 
+test('panel motion releases focus immediately and supports reduced motion',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.setViewportSize({width:1440,height:900})
+  await offline(page)
+  await button(page,'Start focus').click()
+  await expect(button(page,'Pause')).toBeVisible()
+  const tasks=button(page,'Tasks')
+  const panel=page.locator('dialog.panel')
+  await tasks.click()
+  await expect(panel).toHaveCSS('transition-duration','0.18s')
+  await expect(panel).toHaveCSS('--panel-enter-offset','8px 0')
+  await page.evaluate(()=>{
+    const dialog=document.querySelector('dialog[open]')!
+    dialog.getBoundingClientRect()
+    dialog.querySelector('button')!.click()
+  })
+  await expect(tasks).toBeFocused()
+  await tasks.press('Enter')
+  await expect(page.getByRole('dialog',{name:'Tasks'})).toBeVisible()
+  await page.mouse.click(4,4)
+  await expect(tasks).toBeFocused()
+  await expect(panel).toHaveCount(0)
+  await expect(button(page,'Pause')).toBeVisible()
+
+  await button(page,'Timer settings').click()
+  await page.getByRole('spinbutton',{name:'Focus minutes'}).fill('12')
+  await page.evaluate(async()=>{
+    const settings=Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='Timer settings')!
+    document.querySelector<HTMLButtonElement>('dialog[open] header button')!.click()
+    await new Promise(requestAnimationFrame)
+    settings.click()
+  })
+  await expect(page.getByRole('spinbutton',{name:'Focus minutes'})).toHaveValue('25')
+  await close(page)
+
+  await page.setViewportSize({width:390,height:420})
+  await tasks.click()
+  await expect(panel).toHaveCSS('--panel-enter-offset','0 12px')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(panel).toHaveCSS('transition-duration','0s')
+  await expect(page.locator('.scene-layer')).toHaveCSS('animation-name','none')
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await expect(tasks).toBeFocused()
+})
+
+test('view fades keep the running timer steady across scenes',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await offline(page)
+  await button(page,'Your workspace').click()
+  await button(page,'Appearance').click()
+  await category(page,'Scenes')
+  for(const [view,scene] of [['Home','Window Seat'],['Focus','After Hours'],['Ambient','Polar Drift']]){
+    await select(page,'Scene destination').selectOption(view)
+    await button(page,'Preview '+scene).click()
+    await button(page,'Apply to '+view).click()
+    await expect(button(page,'Preview '+scene)).toContainText('Applied')
+  }
+  await close(page)
+  await button(page,'Start focus').click()
+  await expect(button(page,'Pause')).toBeVisible()
+  await expect(page.locator('.scene-layer img')).toHaveAttribute('src',/city\.svg$/)
+  await expect(page.locator('.scene-layer')).toHaveCSS('animation-duration','0.22s')
+  await page.getByRole('button',{name:/^Current scene:/}).click()
+  await page.getByRole('link',{name:'Enter ambient view'}).click()
+  await expect(page.locator('.scene-layer img')).toHaveAttribute('src',/aurora\.svg$/)
+  await page.getByRole('link',{name:'Home',exact:true}).click()
+  await expect(page.locator('.scene-layer img')).toHaveAttribute('src',/loft\.svg$/)
+  await page.getByRole('link',{name:'Focus',exact:true}).click()
+  await expect(button(page,'Pause')).toBeVisible()
+  await expect(page.locator('.workspace-timer')).toHaveCSS('opacity','1')
+})
+
 test('viewport captures of the offline workspace and keyboard renderer settings',async({page},info)=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await offline(page)

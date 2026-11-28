@@ -1,0 +1,59 @@
+@media (prefers-reduced-motion: no-preference) {
+  .panel {
+    --panel-enter-offset: 0 0;
+    opacity: 0;
+    translate: var(--panel-enter-offset);
+    transition: opacity 120ms ease-in, translate 120ms ease-in, display 120ms, overlay 120ms;
+    transition-behavior: allow-discrete;
+  }
+
+  .panel[open] {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: 180ms;
+    transition-timing-function: ease-out;
+  }
+
+  .panel::backdrop {
+    opacity: 0;
+    transition: opacity 120ms ease-in, display 120ms, overlay 120ms;
+    transition-behavior: allow-discrete;
+  }
+
+  .panel[open]::backdrop {
+    opacity: 1;
+    transition-duration: 180ms;
+    transition-timing-function: ease-out;
+  }
+
+  .panel:not([open]), .panel:not([open])::backdrop { pointer-events: none }
+
+  @starting-style {
+    .panel[open] { opacity: 0; translate: var(--panel-enter-offset) }
+    .panel[open]::backdrop { opacity: 0 }
+  }
+
+  @media (min-width: 1024px) {
+    .panel--tool { --panel-enter-offset: 8px 0 }
+  }
+
+  @media (max-width: 639px) {
+    .panel:not(.panel--workspace-menu) { --panel-enter-offset: 0 12px }
+  }
+
+  .workspace-dock :is(a, button),
+  .audio-panel :is(.audio-switch, .sound-grid) button {
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+  }
+
+  .scene-layer { animation: scene-in 220ms ease-out }
+  .focus-finished { animation: completion-in 180ms ease-out }
+}
+
+@keyframes scene-in {
+  from { opacity: 0 }
+}
+
+@keyframes completion-in {
+  from { opacity: 0 }
+}
