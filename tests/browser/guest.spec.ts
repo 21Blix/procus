@@ -1,5 +1,53 @@
 import {test,expect} from '@playwright/test'
 
+test('outside clicks dismiss workspace panels and restore focus',async({page})=>{
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto('/')
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  const modal=page.getByRole('dialog')
+  for(const name of ['Timer settings','Tasks','Audio','Notes','Stats','Your workspace']){
+    await button(name).click()
+    await expect(modal).toBeVisible()
+    const box=await modal.boundingBox()
+    if(!box)throw Error('Panel has no bounds')
+    await page.mouse.click(box.x+5,box.y+5)
+    await expect(modal).toBeVisible()
+    await page.mouse.click(4,4)
+    await expect(modal).toHaveCount(0)
+    await expect(button(name)).toBeFocused()
+  }
+  for(const name of ['Account and data','Appearance','Rooms','Share setup','Help']){
+    await button('Your workspace').click()
+    await button(name).click()
+    await expect(modal).toBeVisible()
+    await page.mouse.click(4,4)
+    await expect(modal).toHaveCount(0)
+  }
+  await page.getByRole('button',{name:/^Current scene:/}).click()
+  await page.mouse.click(4,4)
+  await expect(modal).toHaveCount(0)
+  await button('Stats').click()
+  await button('All session history').click()
+  await expect(page.getByRole('dialog',{name:'Session history'})).toBeVisible()
+  await page.mouse.click(4,4)
+  await expect(modal).toHaveCount(0)
+})
+
+test.describe('touch panel dismissal',()=>{
+  test.use({hasTouch:true,viewport:{width:390,height:844}})
+  test('tapping outside Notes closes the sheet and keeps the draft',async({page})=>{
+    await page.goto('/')
+    const notes=page.getByRole('button',{name:'Notes',exact:true})
+    const editor=page.getByRole('textbox',{name:'Notebook text'})
+    await notes.tap()
+    await editor.fill('A thought to keep')
+    await page.touchscreen.tap(4,4)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await notes.tap()
+    await expect(editor).toHaveText('A thought to keep')
+  })
+})
+
 for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
   test('workspace panel previews at '+viewport.width+'px',async({page},info)=>{
     await page.setViewportSize(viewport)

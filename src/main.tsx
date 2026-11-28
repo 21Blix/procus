@@ -36,8 +36,15 @@ const mmss=(ms:number,up=false)=>{
   return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
 type PanelPosition={scroll:number,focus:HTMLElement|null}
-function Modal({title,close,children,layout='center',position}:{title:string,close:()=>void,children:React.ReactNode,layout?:'center'|'tool'|'wide'|'workspace-menu'|'scene-menu',position?:PanelPosition}){
+function onBackdrop(event:React.MouseEvent<HTMLDialogElement>){
+  const dialog=event.currentTarget
+  if(event.target!==dialog)return false
+  const bounds=dialog.getBoundingClientRect()
+  return event.clientX<bounds.left||event.clientX>=bounds.right||event.clientY<bounds.top||event.clientY>=bounds.bottom
+}
+function Modal({title,close,children,layout='center',position,dismiss=close}:{title:string,close:()=>void,children:React.ReactNode,layout?:'center'|'tool'|'wide'|'workspace-menu'|'scene-menu',position?:PanelPosition,dismiss?:()=>void}){
   const ref=useRef<HTMLDialogElement>(null)
+  const backdropPress=useRef(false)
   useEffect(()=>{
     const el=ref.current!,invoker=document.activeElement
     el.showModal()
@@ -51,7 +58,14 @@ function Modal({title,close,children,layout='center',position}:{title:string,clo
     }else if(!el.contains(document.activeElement))el.querySelector('button')?.focus()
     el.scrollTop=position?.scroll??0
   },[title,position])
-  return <dialog ref={ref} className={'panel panel--'+layout} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close()}}>
+  return <dialog ref={ref} className={'panel panel--'+layout} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close()}}
+    onPointerDown={e=>{backdropPress.current=e.isPrimary&&e.button===0&&onBackdrop(e)}}
+    onPointerCancel={()=>{backdropPress.current=false}}
+    onClick={e=>{
+      const dismissFromBackdrop=backdropPress.current&&e.detail>0&&onBackdrop(e)
+      backdropPress.current=false
+      if(dismissFromBackdrop)dismiss()
+    }}>
     <header><h2 id="dialog-title">{title}</h2><button aria-label="Close dialog" onClick={close}>×</button></header>{children}</dialog>
 }
 function studyPlan(goal:number|undefined,focus:number|undefined){
@@ -197,7 +211,7 @@ function App(){
       {view==='Focus'&&active&&<><button onClick={()=>send('reset')}>Reset</button>{phases(config).length>1&&<button onClick={()=>send('skip')}>Skip</button>}<button onClick={()=>send('end')}>End session</button></>}</div>
       {active&&view==='Focus'&&phases(config).length>1&&<label className="phase">Phase <select value={phase} onChange={e=>send('phase',undefined,e.target.value)}>{phases(config).map(p=><option key={p}>{p}</option>)}</select></label>}
     </>}
-    {!clear&&view!=='Ambient'&&w.studyGoalMinutes&&<small>{active&&'Session plan · '}{studyPlan(w.studyGoalMinutes,w.config.minutes.Focus)}</small>}
+    {!clear&&view!=='Ambient'&&w.studyGoalMinutes&&<small className="study-goal">{active&&'Session plan · '}{studyPlan(w.studyGoalMinutes,w.config.minutes.Focus)}</small>}
     </section>
     {look.streak&&<small className="dashboard-streak">{dayStreak} day streak</small>}
     {feedback&&!recap&&<p role="status" className="focus-finished">{feedback}</p>}
@@ -223,7 +237,7 @@ function App(){
     </div></Modal>
     :panel==='account'?<Modal title="Account and data" close={close}><Suspense fallback={<p>Opening account settings…</p>}><AccountPanel/></Suspense></Modal>
     :panel==='audio'?<Modal title="Audio" close={close} layout="tool"><AudioPanel controls={audio} online={caps.online}/></Modal>
-    :inStats?<Modal title={panel==='stats'?'Stats':panel==='history'?'Session history':'Session recap'} close={closeStats} layout="wide" position={statsPosition}>
+    :inStats?<Modal title={panel==='stats'?'Stats':panel==='history'?'Session history':'Session recap'} close={closeStats} dismiss={close} layout="wide" position={statsPosition}>
       <div hidden={panel!=='stats'}><Suspense fallback={<p>Loading your activity…</p>}>
         {ready&&<>{db.uid&&accountStatus!=='Synced'&&<p role="status">Showing downloaded history · {accountStatus}</p>}<Stats ledger={ledger} open={openRecap}/><button onClick={()=>drillIntoStats('history')}>All session history</button></>}
       </Suspense></div>

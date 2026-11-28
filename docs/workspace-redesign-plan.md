@@ -86,3 +86,14 @@ The owner can supply one logo or one scene at a time. Record credits in `public/
 - **Whole-workspace coverage:** Exercise all six timer modes, a completed-session recap, empty and populated Stats, scene preview and apply, account and backup actions, room host and participant flows, and setup-link preview and import. Existing links must still open their intended destinations.
 - **Responsive and accessible:** Review at 360 px phone width, 390 px with the keyboard open, tablet, desktop, short landscape, and 200% zoom. Check touch targets, focus return, screen-reader names, chart data access, reduced motion, and contrast over bright scenes. Users must be able to close every panel and recover the timer controls.
 - **Engineering boundary:** This is a presentation and interaction redesign using the existing React, timer, editor, media, storage, and sync interfaces. No public API or stored-data migration is planned. Use the existing unit tests, production build, browser tests, and emulator-backed sync tests as release checks. Add targeted coverage for the new dock, panel navigation, and session continuity.
+
+## 5. Motion plan
+
+| Interaction | Motion | Timing |
+|---|---|---|
+| Open and close a panel | Fade the panel and backdrop together. Slide desktop tools 8 px from the side, lift phone sheets 12 px from the bottom, and fade centered dialogs in place. | 180 ms in, 120 ms out |
+| Select a dock item or sound tile | Ease the background and border into the selected color. Keep the icon and label still. | 120 ms |
+| Switch Home, Focus, or Ambient | Fade the scene and the view's surrounding controls. Keep the timer aligned and update its digits on schedule. | 220 ms |
+| Finish a focus phase | Fade in the existing completion message. Keep its text in a fixed position. | 180 ms |
+
+Use an ease-out for entries and an ease-in for exits. Start with panel entry and dock feedback, then add scene transitions after checking the effect on bright, dark, and moving backgrounds. Outside clicks, Escape, timer actions, and focus restoration should respond immediately. Keep an outgoing panel inert during any exit fade. With reduced motion enabled, show the final states immediately and preserve the existing still-scene behavior. Check rapid open and close, consecutive view switches, short phone viewports, 200% zoom, and an active timer with audio running.

@@ -14,6 +14,7 @@ h1{font-size:clamp(24px,3vw,36px);font-weight:400;margin:14px 0 0;letter-spacing
 .digits{font:400 clamp(52px,9.5vw,112px)/1.32 'Space Mono',monospace;font-variant-numeric:tabular-nums;letter-spacing:-.08em;white-space:nowrap;padding-right:.08em}
 .primary{background:#70e1ca;border-color:#70e1ca;color:#09211e;font-weight:700;min-width:120px;box-shadow:0 3px 18px #001b2229}.primary:hover{background:#98f1de}.primary b{margin-left:16px}
 .actions,.links{gap:8px;flex-wrap:wrap;justify-content:center}.center .actions,.clock+.primary{margin-top:16px}
+.study-goal{margin-block-start:14px;max-inline-size:36ch;line-height:1.5;text-wrap:balance;color:#dceae9}
 progress{height:4px;width:min(220px,75%);accent-color:#70e1ca}.phase{font-size:13px;margin-top:12px}.phase select{margin-left:8px;font-size:13px}
 footer{gap:18px;flex-wrap:wrap}.scene{margin-right:auto}.scene strong{display:block;margin-top:4px;font-weight:400;font-size:19px}.scene .eyebrow{font-size:10px}.dock,nav{gap:4px}.dock button{background:#132331c9}.dock button,nav a{font-size:14px}nav{padding:4px;background:#101e2dec;border:1px solid #536676;border-radius:14px}nav a{display:flex;align-items:center;gap:7px;background:transparent;text-decoration:none;border-color:transparent}nav a[aria-current]{color:#09211e;background:#83ddcd;font-weight:700}nav span{font-size:19px}
 .ambient .center{background:#112031e8;border:1px solid #5e7484;border-radius:18px;padding:16px 28px;margin:auto auto 32px 0}.ambient .digits{font-size:40px}.ambient h1{font-size:18px}.ambient .center .actions{margin-top:6px}
