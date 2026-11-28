@@ -18,6 +18,7 @@ import {dayOf} from './ledger'
 import AudioPanel,{useWorkspaceAudio} from './AudioPanel'
 import SharePanel from './SharePanel'
 import WorkspaceIcon from './WorkspaceIcon'
+import {focusDuration} from './focus-duration'
 const AppearancePanel=lazy(()=>import('./AppearancePanel'))
 const AccountPanel=lazy(()=>import('./AccountPanel'))
 const RoomPanel=lazy(()=>import('./RoomPanel'))
@@ -34,7 +35,8 @@ const mmss=(ms:number,up=false)=>{
   const seconds=(up?Math.floor:Math.ceil)(Math.max(0,ms)/1000)
   return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
-function Modal({title,close,children,layout='center'}:{title:string,close:()=>void,children:React.ReactNode,layout?:'center'|'tool'|'wide'|'workspace-menu'|'scene-menu'}){
+type PanelPosition={scroll:number,focus:HTMLElement|null}
+function Modal({title,close,children,layout='center',position}:{title:string,close:()=>void,children:React.ReactNode,layout?:'center'|'tool'|'wide'|'workspace-menu'|'scene-menu',position?:PanelPosition}){
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{
     const el=ref.current!,invoker=document.activeElement
@@ -43,8 +45,12 @@ function Modal({title,close,children,layout='center'}:{title:string,close:()=>vo
   },[])
   useEffect(()=>{
     const el=ref.current
-    if(el&&!el.contains(document.activeElement))el.querySelector('button')?.focus()
-  },[title])
+    if(!el)return
+    if(position?.focus&&el.contains(position.focus)){
+      position.focus.focus({preventScroll:true})
+    }else if(!el.contains(document.activeElement))el.querySelector('button')?.focus()
+    el.scrollTop=position?.scroll??0
+  },[title,position])
   return <dialog ref={ref} className={'panel panel--'+layout} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close()}}>
     <header><h2 id="dialog-title">{title}</h2><button aria-label="Close dialog" onClick={close}>×</button></header>{children}</dialog>
 }
@@ -124,7 +130,23 @@ function App(){
   const ledger=useMemo<Ledger>(()=>({version:1,scoreVersion:1,asOf:Date.now(),zone,sessions:history,completions}),[history,completions,zone,reportingDate,panel])
   const currentTask=tasks.find(t=>t.id===w.currentTask)
   const continueConfig=recap?.config.mode==='ETA'&&(!currentTask||!estimate(currentTask,tasks))?w.config:recap?.config
-  const openRecap=useCallback((id:string)=>setPanel('recap/'+id),[])
+  const statsTrail=useRef<{panel:string,position:PanelPosition}[]>([])
+  const [statsPosition,setStatsPosition]=useState<PanelPosition>()
+  const drillIntoStats=useCallback((next:string)=>{
+    const dialog=document.querySelector('dialog[open]')
+    const focus=document.activeElement
+    statsTrail.current.push({panel,position:{scroll:dialog?.scrollTop??0,focus:focus instanceof HTMLElement?focus:null}})
+    setStatsPosition(undefined)
+    setPanel(next)
+  },[panel])
+  const closeStats=()=>{
+    const previous=statsTrail.current.pop()
+    if(previous){
+      setStatsPosition(previous.position)
+      setPanel(previous.panel)
+    }else close()
+  }
+  const openRecap=useCallback((id:string)=>drillIntoStats('recap/'+id),[drillIntoStats])
   const {look,uploads,error:appearanceError,hydrated:lookReady}=useAppearance(view)
   const scenes=useSceneLibrary(uploads)
   const assigned=scenes.find(s=>s.id===look.scene[view]),scene=assigned??catalog[0]
@@ -141,6 +163,16 @@ function App(){
   const hasElapsed=active?.anchor!=null&&now>active.anchor
   const dayStreak=useMemo(()=>look.streak?liveStreak(history,active,now,zone):0,[look.streak,history,active,reportingDate,hasElapsed,zone])
   const greeting=look.greeting==='Generic'?'Welcome':'Good '+(hour<12?'morning':hour<18?'afternoon':'evening')
+  const inStats=panel==='stats'||panel==='history'||panel.startsWith('recap/')
+  const recapContent=recap&&metrics&&<>
+    <section className="detail-card stats-summary">
+      <div><h3>{recap.config.priority||recap.config.mode}</h3><strong>{focusDuration(metrics.work)}</strong>
+      <p>Focus time · {new Date(recap.started).toLocaleString()}</p></div>
+    </section>
+    {feedback&&w.recap===recap.id&&<p role="status" className="focus-finished">{feedback}</p>}
+    <dl className="metric-grid">{[['Focus time',mmss(metrics.work,true)],['Break time',mmss(metrics.rest,true)],['Completed focus timers',metrics.completed],['Tasks checked',metrics.tasks],['Day streak',streak(history,recap.ended!,recap.zone)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    <p>Saved on this device</p><div className="actions">{!active&&<button className="primary" onClick={()=>{statsTrail.current=[];setPanel('');goFocus();void send('start',continueConfig)}}>Continue</button>}<button onClick={inStats?closeStats:close}>{inStats?'Back':'Done'}</button></div>
+  </>
   return <main className={'workspace '+view.toLowerCase()+(clear?' clear-mode':'')+(scene.category==='Uploads'?' custom-scene':'')}>
     <Backdrop key={scene.id} scene={scene} upload={uploads.find(s=>s.id===scene.id)} motion={look.animate&&caps.visible&&!caps.reduced} opacity={look.opacities[scene.id]??1}/>
     <div className="scene-scrim" aria-hidden="true"/>
@@ -173,7 +205,7 @@ function App(){
       <button className="scene" aria-label={'Current scene: '+scene.name} aria-haspopup="dialog" onClick={()=>setPanel('scene')}><strong>{scene.name}</strong>{!assigned&&<small>Using a fallback scene</small>}</button>
       <nav className="workspace-dock" aria-label="Workspace">
         {(['Home','Focus'] as const).map(name=><a key={name} href={'#'+name.toLowerCase()} aria-current={view===name?'page':undefined} aria-label={name} title={name}><WorkspaceIcon name={name}/><span aria-hidden="true">{name}</span></a>)}
-        {([['Tasks','tasks'],['Audio','audio'],['Notes','notebook'],['Stats','stats']] as const).map(([name,id])=><button key={id} aria-label={name} aria-haspopup="dialog" aria-expanded={panel===id} title={name} onClick={()=>setPanel(id)}><WorkspaceIcon name={name}/><span aria-hidden="true">{name}</span></button>)}
+        {([['Tasks','tasks'],['Audio','audio'],['Notes','notebook'],['Stats','stats']] as const).map(([name,id])=><button key={id} aria-label={name} aria-haspopup="dialog" aria-expanded={id==='stats'?inStats:panel===id} title={name} onClick={()=>{if(id==='stats'){statsTrail.current=[];setStatsPosition(undefined)}setPanel(id)}}><WorkspaceIcon name={name}/><span aria-hidden="true">{name}</span></button>)}
       </nav>
     </footer>
     {(error||appearanceError)&&<div className="error" role="alert">{error||appearanceError} <button onClick={()=>location.reload()}>Retry</button></div>}
@@ -191,23 +223,29 @@ function App(){
     </div></Modal>
     :panel==='account'?<Modal title="Account and data" close={close}><Suspense fallback={<p>Opening account settings…</p>}><AccountPanel/></Suspense></Modal>
     :panel==='audio'?<Modal title="Audio" close={close} layout="tool"><AudioPanel controls={audio} online={caps.online}/></Modal>
-    :recap&&metrics?<Modal title="Session recap" close={close}>
-      <p>{recap.config.mode} · {new Date(recap.started).toLocaleString()}</p>
-      {feedback&&w.recap===recap.id&&<p role="status" className="focus-finished">{feedback}</p>}
-      {recap.config.priority&&<h3>{recap.config.priority}</h3>}
-      <dl>{[['Focus time',mmss(metrics.work,true)],['Break time',mmss(metrics.rest,true)],['Completed focus timers',metrics.completed],['Tasks checked',metrics.tasks],['Day streak',streak(history,recap.ended!,recap.zone)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      <p>Saved on this device</p><div className="actions">{!active&&<button className="primary" onClick={()=>{setPanel('');goFocus();void send('start',continueConfig)}}>Continue</button>}<button onClick={close}>Done</button></div>
-    </Modal>:panel==='settings'?<Modal title="Timer settings" close={close}><Editor config={w.config} goal={w.studyGoalMinutes} active={!!active} close={close}/></Modal>
+    :inStats?<Modal title={panel==='stats'?'Stats':panel==='history'?'Session history':'Session recap'} close={closeStats} layout="wide" position={statsPosition}>
+      <div hidden={panel!=='stats'}><Suspense fallback={<p>Loading your activity…</p>}>
+        {ready&&<>{db.uid&&accountStatus!=='Synced'&&<p role="status">Showing downloaded history · {accountStatus}</p>}<Stats ledger={ledger} open={openRecap}/><button onClick={()=>drillIntoStats('history')}>All session history</button></>}
+      </Suspense></div>
+      {statsTrail.current.some(entry=>entry.panel==='history')||panel==='history'?<section className="detail-card" hidden={panel!=='history'}>
+        {history.length?history.map(s=><button className="history-row" key={s.id} onClick={()=>openRecap(s.id)}>{s.config.priority||s.config.mode}<small>{new Date(s.started).toLocaleString()} · {focusDuration(totals(s).work)} focus</small></button>):<p>Your completed sessions will appear here.</p>}
+        <button onClick={closeStats}>Back to Stats</button>
+      </section>:null}
+      {panel.startsWith('recap/')&&(recapContent??<p>This session is unavailable.</p>)}
+    </Modal>
+    :recapContent?<Modal title="Session recap" close={close}>{recapContent}</Modal>
+    :panel==='settings'?<Modal title="Timer settings" close={close}><Editor config={w.config} goal={w.studyGoalMinutes} active={!!active} close={close}/></Modal>
     :caps.mini?<Modal title="Narrow timer" close={()=>caps.setMini(false)}><p>{phase}{look.pipTask&&config.priority?' · '+config.priority:''}</p><div style={typeStyle(look)}><TimerDisplay model={model} style="Digits"/></div><button onClick={play}>{playLabel}</button></Modal>
     :panel==='appearance'||panel==='scenes'?<Modal title="Appearance" close={close} layout="wide"><Suspense fallback={<p>Loading settings…</p>}><AppearancePanel initialSection={panel==='scenes'?'Scenes':undefined} view={view} model={model} look={look} scenes={scenes} uploads={uploads} caps={caps} homeQuote={quote} openTimer={()=>setPanel('settings')} toggleQuote={()=>void send('quote')} clear={()=>{close();setClear(true)}}/></Suspense></Modal>
-    :panel==='history'?<Modal title="Session history" close={close}>{history.length?history.map(s=><button className="history-row" key={s.id} onClick={()=>setPanel('recap/'+s.id)}>{s.config.priority||s.config.mode}<small>{new Date(s.started).toLocaleString()} · {mmss(totals(s).work,true)} focus</small></button>):<p>Your completed sessions will appear here.</p>}</Modal>
-    :['tasks','notebook','stats'].includes(panel)?<Modal title={{tasks:'Tasks',notebook:'Notes',stats:'Stats'}[panel]!} close={close} layout={panel==='stats'?'wide':'tool'}>
-      <Suspense fallback={<p>Loading local workspace…</p>}>{!ready?<p>Loading local history…</p>:panel==='tasks'?<Tasks tasks={tasks} w={w} history={history} now={now} startETA={()=>{void send('start',preset('ETA'));close();goFocus()}}/>:panel==='notebook'?<Notebook/>:<>{db.uid&&accountStatus!=='Synced'&&<p role="status">Showing downloaded history · {accountStatus}</p>}<Stats ledger={ledger} open={openRecap}/><button onClick={()=>setPanel('history')}>All session history</button></>}</Suspense></Modal>
+    :panel==='tasks'||panel==='notebook'?<Modal title={panel==='tasks'?'Tasks':'Notes'} close={close} layout="tool">
+      <Suspense fallback={<p>Opening your workspace…</p>}>{!ready?<p>Loading your workspace…</p>:panel==='tasks'?<Tasks tasks={tasks} w={w} history={history} now={now} startETA={()=>{void send('start',preset('ETA'));close();goFocus()}}/>:<Notebook/>}</Suspense></Modal>
     :panel==='help'?<Modal title="How can we help?" close={close}>
+      <div className="help-topics">
       <details><summary>How do I start a session?</summary><p>Choose Start focus on Home. Open Timer settings to pick a mode and duration.</p></details>
       <details><summary>What happens when I reset the timer?</summary><p>Reset saves the time you already spent and prepares a fresh segment. Between phases, the session closes after 20 minutes of inactivity.</p></details>
       <details><summary>Where is my work saved?</summary><p>Guest work is saved on this device. {accountsEnabled&&'Sign in from Account and data to sync your workspace.'}</p></details>
       <details><summary>How do I use the keyboard?</summary><p>Use Tab and Shift+Tab to move, Enter or Space to activate buttons, and Escape to close panels.</p></details>
+      </div>
       <p>Stillwater Basin and the Procus mark are original CC0 artwork. DM Sans and Space Mono use the SIL Open Font License.</p>
       <div className="links"><a href="./provenance.json" target="_blank" rel="noreferrer">Asset credits</a><a href="https://github.com/21Blix/procus/issues" target="_blank" rel="noreferrer">Feedback</a><a href="https://github.com/21Blix/procus/releases" target="_blank" rel="noreferrer">Releases</a></div>
     </Modal>:null}

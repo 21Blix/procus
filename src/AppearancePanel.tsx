@@ -73,10 +73,10 @@ export default function AppearancePanel({look,view,model,scenes,uploads,caps,hom
       {!matches.length&&<small>{filter==='Favorites'?'Save a favorite from the scene preview.':'Upload a scene to see it here.'}</small>}
       <div className="scene-gallery">{matches.map(s=><button key={s.id} aria-label={'Preview '+s.name} aria-pressed={preview===s.id} onClick={()=>setPreview(s.id)}>
         <img src={s.url} alt=""/><strong>{s.name}</strong><small>{look.scene[target]===s.id?'Applied · ':''}{s.category}{look.favorites.includes(s.id)?' · ★':''}</small></button>)}</div>
-      {mapped?<><div className="scene-preview"><img src={mapped.url} alt="" style={{opacity}}/><strong>{target==='Home'?clockText(new Date(),look):model.text}</strong><span>{target} preview · {mapped.name}</span></div>
+      {mapped?<section className="detail-card"><h4>{look.scene[target]===mapped.id?'Current scene':'Preview scene'}</h4><div className="scene-preview"><img src={mapped.url} alt="" style={{opacity}}/><strong>{target==='Home'?clockText(new Date(),look):model.text}</strong><span>{target} preview · {mapped.name}</span></div>
       <div className="actions"><button className="primary" onClick={()=>run(applyScene(target,preview))}>Apply to {target}</button><button onClick={()=>run(applyScene(target,preview,true))}>Apply to all</button>
       <button aria-pressed={look.favorites.includes(preview)} onClick={()=>run(favorite(preview))}>{look.favorites.includes(preview)?'Remove favorite':'Save favorite'}</button>
-      {local&&<button onClick={()=>run(exportScene(local))}>Export original</button>}</div></>:<p>Scene missing on this device. Choose or upload a replacement.</p>}
+      {local&&<button onClick={()=>run(exportScene(local))}>Export original</button>}</div></section>:<p>Scene missing on this device. Choose or upload a replacement.</p>}
       <PercentSlider key={preview} label="Scene opacity" value={opacity} save={v=>run(editLook(p=>({opacities:{...p.opacities,[preview]:v}})))}/>
       <label className="drop-zone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)void upload(e.dataTransfer.files)}}>Upload or drop local scenes
         <input aria-label="Upload local scenes" type="file" multiple disabled={busy} accept="image/jpeg,image/png,image/webp,.heic,.heif,video/mp4,video/webm" onChange={e=>{void upload(e.target.files);e.target.value=''}}/>

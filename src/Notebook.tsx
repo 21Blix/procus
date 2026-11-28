@@ -14,7 +14,7 @@ const indentation=Extension.create({
 })
 export default function Notebook(){
   const mount=useRef<HTMLDivElement>(null),[editor,setEditor]=useState<Editor|null>(null)
-  const [counts,count]=useState({words:0,characters:0}),[status,setStatus]=useState('Loading notebook…')
+  const [counts,count]=useState({words:0,characters:0}),[status,setStatus]=useState('Opening your notes…')
   const [,refresh]=useState(0),[copies,setCopies]=useState<Note[]>([])
   const backupNext=useRef(false)
   useEffect(()=>{
@@ -48,6 +48,10 @@ export default function Notebook(){
         onUpdate:({editor})=>{count(textCounts(editor.getText({blockSeparator:'\n'})));save(editor.getJSON(),backupNext.current);backupNext.current=false}
       })
       count(textCounts(instance.getText({blockSeparator:'\n'})));setEditor(instance);setStatus('Saved on this device')
+      const active=document.activeElement
+      if(matchMedia('(pointer: fine) and (min-width: 1024px)').matches&&active===mount.current?.closest('dialog')?.querySelector('header button')){
+        instance.commands.focus('end')
+      }
       if(db.uid)remote=liveQuery(()=>db.notes.get('main')).subscribe(note=>{
         if(!alive||pending||!instance||!note||note.revision===revision)return
         revision=note.revision
@@ -68,18 +72,32 @@ export default function Notebook(){
     ['Bold',editor.isActive('bold'),()=>editor.chain().focus().toggleBold().run()],
     ['Italic',editor.isActive('italic'),()=>editor.chain().focus().toggleItalic().run()],
     ['Underline',editor.isActive('underline'),()=>editor.chain().focus().toggleUnderline().run()],
+    ['Bullet list',editor.isActive('bulletList'),()=>editor.chain().focus().toggleBulletList().run()],
+    ['Checklist',editor.isActive('taskList'),()=>editor.chain().focus().toggleTaskList().run()],
     ['Strike',editor.isActive('strike'),()=>editor.chain().focus().toggleStrike().run()],
     ...([1,2] as const).map(level=>['H'+level,editor.isActive('heading',{level}),()=>editor.chain().focus().toggleHeading({level}).run()] as [string,boolean,()=>unknown]),
     ['Quote',editor.isActive('blockquote'),()=>editor.chain().focus().toggleBlockquote().run()],
     ['Numbered list',editor.isActive('orderedList'),()=>editor.chain().focus().toggleOrderedList().run()],
-    ['Bullet list',editor.isActive('bulletList'),()=>editor.chain().focus().toggleBulletList().run()],
-    ['Checklist',editor.isActive('taskList'),()=>editor.chain().focus().toggleTaskList().run()],
     ['Indent',undefined,()=>indent(1)],['Outdent',undefined,()=>indent(-1)],
     ['Remove formatting',undefined,()=>editor.chain().focus().unsetAllMarks().clearNodes().resetAttributes('paragraph','indent').run()]
   ]:[]
-  return <><div role="group" aria-label="Text formatting" className="formatting">{actions.map(([name,pressed,apply])=><button key={name} aria-pressed={pressed} onMouseDown={e=>e.preventDefault()} onClick={apply}>{name}</button>)}</div>
-    <div ref={mount} className="note-body"/><p>{counts.words} {counts.words===1?'word':'words'} · {counts.characters} {counts.characters===1?'character':'characters'}</p><p role="status">{status}</p>
-    {editor&&<button disabled={editor.isEmpty} onClick={()=>{backupNext.current=true;editor.commands.clearContent()}}>Clear notebook</button>}
+  const controls=(items:typeof actions)=>items.map(([name,pressed,apply])=><button key={name} aria-pressed={pressed} onMouseDown={e=>e.preventDefault()} onClick={apply}>{name}</button>)
+  return <div className="notebook-panel">
+    <div className="note-surface">
+      {editor&&<div className="note-toolbar">
+        <div role="group" aria-label="Text formatting" className="formatting">{controls(actions.slice(0,5))}</div>
+        <details><summary>More formatting</summary><div className="formatting">{controls(actions.slice(5))}</div></details>
+      </div>}
+      <div className={'note-body'+(editor?.isEmpty?' is-empty':'')} ref={mount}/>
+      <div className="note-meta">
+        <small>{counts.words} {counts.words===1?'word':'words'} · {counts.characters} {counts.characters===1?'character':'characters'}</small>
+        <small role="status">{status}</small>
+      </div>
+    </div>
+    {editor&&<details><summary>Manage note</summary>
+      <p>Clearing the notebook saves a copy you can recover below.</p>
+      <button disabled={editor.isEmpty} onClick={()=>{backupNext.current=true;editor.commands.clearContent()}}>Clear notebook</button>
+    </details>}
     {copies.length>0&&<details><summary>Recover saved versions ({copies.length})</summary>{copies.map(n=><button className="history-row" key={n.id} onClick={()=>{if(editor){backupNext.current=true;editor.commands.setContent(n.content)}}}>Restore {n.id.split(' · ')[0].toLowerCase()} · {new Date(n.updated).toLocaleString()} <small>{JSON.stringify(n.content).match(/"text":"([^"]+)/)?.[1]?.slice(0,60)}</small></button>)}</details>}
-  </>
+  </div>
 }

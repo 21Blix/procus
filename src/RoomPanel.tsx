@@ -85,26 +85,28 @@ export default function RoomPanel({invite,close}:{invite:string|null,close:()=>v
   const send=(cmd:Command)=>run(async()=>{if(client&&room&&cal)await commandRoom(client,id,room.revision,cmd,cal)})
   const share=location.origin+location.pathname+'#room='+id
   return <section className="room-panel">
-    {!accountsEnabled?<p>Rooms are unavailable on this deployment. You can continue your solo timer.</p>:!id?<fieldset disabled={busy||!ready}>
-      {db.uid&&invite===null&&<><label>Room name<input maxLength={64} value={name} onChange={e=>setName(e.target.value)}/></label>
-      <button disabled={!name.trim()||!client} onClick={()=>run(async()=>setId(await createRoom(client!,name)))}>Create room</button></>}
+    {!accountsEnabled?<section className="detail-card"><h3>Rooms are unavailable</h3><p>Your solo timer is ready whenever you are.</p></section>:!id?<fieldset className="room-entry" disabled={busy||!ready} aria-label="Join or host a room">
+      {db.uid&&invite===null&&<section className="detail-card"><h3>Host a room</h3><label>Room name<input maxLength={64} value={name} onChange={e=>setName(e.target.value)}/></label>
+      <button disabled={!name.trim()||!client} onClick={()=>run(async()=>setId(await createRoom(client!,name)))}>Create room</button></section>}
       {!db.uid&&<p>Sign in from Account and data to host. An invitation lets you join as a guest.</p>}
+      <section className="detail-card"><h3>Join a room</h3>
       <label>Room invitation<input value={link} onChange={e=>setLink(e.target.value)}/></label>
-      <button disabled={!link} onClick={()=>run(join)}>Join room</button>
+      <button className="primary" disabled={!link} onClick={()=>run(join)}>Join room</button></section>
     </fieldset>:<>
-      {room&&!timedOut&&<><h3>{room.name}</h3><p>{isHost?'Host':'Participant · the host controls the timer'}</p>
+      <section className="detail-card room-summary">
+      {room&&!timedOut&&<><h3>{room.name}</h3><p>{isHost?'Host':'Participant · the host controls the timer'}</p></>}
+      <p role="status">{timedOut?'Room expired. Request a new invitation or continue solo.':feed.status}</p>
+      {room&&!timedOut&&<>
         <p>{room.phase} · {room.state}</p><output aria-label="Room time" aria-live="off">{Math.floor(Math.ceil(left/1000)/60)}:{String(Math.ceil(left/1000)%60).padStart(2,'0')}</output>
         {left===0&&room.state==='running'&&<p>Waiting for host to advance the phase.</p>}
-        {room.state==='ended'&&<p>Room ended. Return to your solo workspace.</p>}
-        {isHost&&room.state!=='ended'&&<><label>Invitation link<input readOnly value={share} onFocus={e=>e.target.select()}/></label>
+        {room.state==='ended'&&<p>Room ended. Return to your solo workspace.</p>}</>}</section>
+        {room&&!timedOut&&isHost&&room.state!=='ended'&&<><section className="detail-card"><h3>Invite someone</h3><label>Invitation link<input readOnly value={share} onFocus={e=>e.target.select()}/></label>
         <p>Anyone with this link can join and view the room timer.</p>
-        <button onClick={()=>run(async()=>{await navigator.clipboard.writeText(share);setMessage('Invitation copied.')})}>Copy invitation</button>
+        <button onClick={()=>run(async()=>{await navigator.clipboard.writeText(share);setMessage('Invitation copied.')})}>Copy invitation</button></section>
         <fieldset disabled={busy||!reliable}><legend>Host controls</legend>
           {room.state==='ready'?<button onClick={()=>send('start')}>Start room timer</button>:room.state==='paused'?<button onClick={()=>send('resume')}>Resume room timer</button>:<button disabled={!left} onClick={()=>send('pause')}>Pause room timer</button>}
           <button onClick={()=>send('skip')}>Skip phase</button><button onClick={()=>send('end')}>End room</button>
         </fieldset></>}
-      </>}
-      <p role="status">{timedOut?'Room expired. Request a new invitation or continue solo.':feed.status}</p>
       {cal&&<small>Clock uncertainty ±{Math.ceil(cal.uncertainty)} ms</small>}
       {!reliable&&client&&!client.user.isAnonymous&&invite===null&&!room&&<button onClick={()=>run(async()=>{await removeRoom(client,id);setId('');setMessage('Closed invitation removed.')})}>Clean up ended or expired room</button>}
     </>}

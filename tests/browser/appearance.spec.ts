@@ -314,7 +314,7 @@ test.describe('compact touch layout',()=>{
   test.use({hasTouch:true,viewport:{width:390,height:844}})
   test('touch restores clear mode and a shortened viewport keeps the editor reachable',async({page},info)=>{
     await offline(page)
-    await button(page,'Stats').tap();await expect(page.getByText('No local activity recorded yet.')).toBeVisible()
+    await button(page,'Stats').tap();await expect(page.getByText('Your first session will appear here.')).toBeVisible()
     await page.screenshot({path:info.outputPath('Stats-empty.png')});await close(page)
     await button(page,'Your workspace').tap();await button(page,'Appearance').click();await category(page,'Extras')
     await button(page,'Enter clear mode').tap();await expect(page.locator('main')).toHaveClass(/clear-mode/)

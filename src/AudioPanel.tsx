@@ -3,6 +3,7 @@ import {liveQuery} from 'dexie'
 import {audioFile,mixer,silent,sounds,tracks,type AudioSettings} from './sound'
 import {editAudio,readAudio} from './media-store'
 import {providerLink,type ProviderLink} from './providers'
+import WorkspaceIcon from './WorkspaceIcon'
 
 const original=new Audio()
 original.loop=true
@@ -60,7 +61,8 @@ function ProviderPlayer({item,online}:{item:ProviderLink,online:boolean}){
     document.addEventListener('securitypolicyviolation',violation)
     return()=>document.removeEventListener('securitypolicyviolation',violation)
   },[load,item.embed])
-  return <section aria-label="Provider player">
+  return <section className="detail-card" aria-label="Provider player">
+    <h3>{item.provider}</h3>
     <p>{!online?'Offline. Reconnect to use this provider.':!item.embed?'External-open only. Embedded playback is unsupported here.':failed?'Player unavailable or blocked.':load?'Availability and playback are shown inside the provider player.':'Load the player to connect to '+item.provider+'.'}</p>
     {online&&item.embed&&(!load||failed)?<button onClick={()=>{setFailed(false);setLoad(true)}}>{failed?'Retry player':'Load player'}</button>:null}
     {online&&load&&!failed&&item.embed&&<><iframe title={item.provider+' player'} src={item.embed} allow="encrypted-media; fullscreen; picture-in-picture; autoplay" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onError={()=>setFailed(true)}/>
@@ -72,29 +74,41 @@ export default function AudioPanel({controls:c,online}:{controls:AudioControls,o
   const [tab,setTab]=useState('Sounds'),[category,filter]=useState('All'),[reset,confirm]=useState(false)
   const [input,setInput]=useState(''),[item,select]=useState<ProviderLink>(),[invalid,setInvalid]=useState(false)
   const {audio}=c
+  const soundCount=Object.keys(audio.levels).length
   return <div className="audio-panel">
-    <div className="filters">{['Sounds','My Music','Library'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</div>
+    <div className="audio-switch" role="group" aria-label="Audio sections">{['Sounds','My Music','Library'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</div>
     {c.error&&<p role="alert">{c.error}</p>}
     {tab==='Sounds'?<>
-      <div className="mix-tools"><button disabled={!Object.keys(audio.levels).length} onClick={c.transport}>{c.running?'Pause mix':'Resume mix'}</button>
-      <button disabled={!Object.keys(audio.levels).length} onClick={()=>confirm(true)}>Clear mix</button></div>
-      {reset&&<div><p>Remove every sound and its gain from this mix?</p><button onClick={()=>{void c.edit(old=>({...old,levels:{}}));confirm(false)}}>Confirm clear</button><button onClick={()=>confirm(false)}>Keep mix</button></div>}
+      <section className="detail-card mix-summary">
+        <h3>Your mix</h3>
+        <p>{soundCount?(`${soundCount} ${soundCount===1?'sound':'sounds'} · ${c.running?'Playing':'Paused'}`):'Pick a sound to start, then layer in another if you like.'}</p>
+        {soundCount>0&&<div className="mix-tools"><button onClick={c.transport}>{c.running?'Pause mix':'Resume mix'}</button>
+        <button onClick={()=>confirm(true)}>Clear mix</button></div>}
+        {soundCount>0&&reset&&<><p>Remove all sounds and their volume settings?</p><div className="mix-tools"><button onClick={()=>{void c.edit(old=>({...old,levels:{}}));confirm(false)}}>Confirm clear</button><button onClick={()=>confirm(false)}>Keep mix</button></div></>}
+      </section>
       <label>Sound category<select value={category} onChange={e=>filter(e.target.value)}>{['All',...new Set(sounds.map(s=>s.category))].map(x=><option key={x}>{x}</option>)}</select></label>
       <div className="sound-grid">{sounds.filter(s=>category==='All'||s.category===category).map(s=><div key={s.id}>
-        <button aria-pressed={s.id in audio.levels} onClick={()=>c.toggle(s.id)}>{s.label}</button>
-        {s.id in audio.levels&&<label>{s.label} gain · {audio.levels[s.id]}%<input type="range" min="0" max="100" value={audio.levels[s.id]} onChange={e=>{const value=Number(e.target.value);void c.edit(old=>({...old,levels:{...old.levels,[s.id]:value}}))}}/></label>}
+        <button aria-label={s.label} aria-pressed={s.id in audio.levels} onClick={()=>c.toggle(s.id)}><WorkspaceIcon name="Audio"/><span>{s.label}</span><small>{s.id in audio.levels?'In your mix':'Add to mix'}</small></button>
+        {s.id in audio.levels&&<label>Volume · {audio.levels[s.id]}%<input aria-label={s.label+' gain'} type="range" min="0" max="100" value={audio.levels[s.id]} onChange={e=>{const value=Number(e.target.value);void c.edit(old=>s.id in old.levels?({...old,levels:{...old.levels,[s.id]:value}}):old)}}/></label>}
       </div>)}</div><small>Binaural tones use separate left and right channels.</small>
-    </>:tab==='Library'?<>
-      <label>Original track<select value={audio.track} onChange={e=>{const track=e.target.value;void c.edit(old=>({...old,track}))}}>{tracks.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
-      <button onClick={c.playTrack}>{c.playing?'Pause track':'Play track'}</button><p>Original CC0 music · available offline</p>
-    </>:<>
-      <form onSubmit={e=>{e.preventDefault();const link=providerLink(input);select(link);setInvalid(!link)}}>
+    </>:tab==='Library'?<section className="detail-card">
+      <h3>Original tracks</h3>
+      <p>Music made for Procus. Available offline.</p>
+      <fieldset className="track-list"><legend>Choose a track</legend>
+        {tracks.map(track=><label className="check" key={track.id}>
+          <input type="radio" name="original-track" checked={audio.track===track.id} onChange={()=>void c.edit(old=>({...old,track:track.id}))}/>
+          {track.label}
+        </label>)}
+      </fieldset>
+      <button className="primary" onClick={c.playTrack}>{c.playing?'Pause track':'Play track'}</button>
+    </section>:<>
+      <form className="detail-card" onSubmit={e=>{e.preventDefault();const link=providerLink(input);select(link);setInvalid(!link)}}>
         <label>Public music or video URL<input type="url" required value={input} onChange={e=>setInput(e.target.value)}/></label>
         <button>Review link</button></form>
       {invalid&&<p role="alert">Unsupported or private link. Use a public Spotify, Apple Music, SoundCloud, YouTube or Amazon Music item URL.</p>}
       {item&&<><ProviderPlayer key={item.url} item={item} online={online}/>
         <button disabled={audio.favorites.includes(item.url)} onClick={()=>c.edit(old=>({...old,favorites:[...new Set([...old.favorites,item.url])]}))}>Save favorite</button></>}
-      <h3>Favorite links</h3>{audio.favorites.length===0&&<p>Your saved provider links appear here.</p>}
+      <h3>Favorite links</h3>{audio.favorites.length===0&&<p>Save a link you like to find it here next time.</p>}
       {audio.favorites.map(url=><div className="favorite-link" key={url}><button onClick={()=>{select(providerLink(url));setInput(url);setInvalid(false)}}>{url}</button>
         <button aria-label={'Remove '+url} onClick={()=>c.edit(old=>({...old,favorites:old.favorites.filter(x=>x!==url)}))}>Remove</button></div>)}
     </>}

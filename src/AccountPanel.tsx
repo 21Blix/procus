@@ -34,13 +34,28 @@ export default function AccountPanel(){
     else await api.signInWithEmailAndPassword(auth,email,password)
     localStorage.setItem(authMarker,'1');location.reload()
   }
-  return <fieldset disabled={busy}><legend>Account and data</legend>
-    {db.uid?<><p>{status} · {pending} pending · {copies} conflict copies</p>
+  return <fieldset className="account-panel" disabled={busy} aria-label="Account controls">
+    {db.uid?<><section className="detail-card"><h3>Workspace sync</h3><p>{status} · {pending} pending · {copies} conflict copies</p>
       {confirmed&&<p>Last confirmed {new Date(confirmed).toLocaleString()}</p>}
       <button onClick={()=>run(async()=>{await (await import('./sync/account')).sync?.retry()})}>Sync now</button>
-      <button onClick={()=>run(()=>account('verify'))}>Verify email</button>
+      <button onClick={()=>run(()=>account('verify'))}>Verify email</button></section>
+      <section className="detail-card"><h3>Continue on another device</h3>
       <button onClick={()=>run(async()=>{await (await import('./sync/handoff')).offerTimer();setMessage('Paused timer ready for another device.')})}>Hand off active timer</button>
-      <button onClick={()=>run(async()=>{await (await import('./sync/handoff')).receiveTimer();setMessage('Timer received. Resume from Focus.')})}>Receive paused timer</button>
+      <button onClick={()=>run(async()=>{await (await import('./sync/handoff')).receiveTimer();setMessage('Timer received. Resume from Focus.')})}>Receive paused timer</button></section>
+    </>:accountsEnabled?<section className="detail-card"><h3>Sign in to sync</h3>{emulator&&<p>Local Auth and Firestore emulators · demo-procus</p>}
+      <label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+      <label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+      {(['signin','create','google','reset'] as const).map((action,i)=><button key={action} onClick={()=>run(()=>account(action))}>{['Sign in','Create account',emulator?'Use Google emulator identity':'Continue with Google','Reset password'][i]}</button>)}
+    </section>:<section className="detail-card"><h3>Guest workspace</h3><p>Your work is saved on this device. You can export a backup to keep a copy.</p></section>}
+    <section className="detail-card"><h3>Backups and recovery</h3>
+    <p>Backups include this device’s downloaded records and conflict copies. Active timers, uploaded files and device permissions stay local.</p>
+    <button onClick={()=>run(async()=>download('procus-backup-v1.json',await exportBackup(db)))}>Export private backup</button>
+    <label>Import private backup<input type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0];if(file)void run(async()=>{
+      const count=await importBackup(db,JSON.parse(await file.text()));setMessage('Imported '+count+' records. Replaced versions are retained in conflict copies.')
+    })}}/></label>
+    {copies>0&&<button onClick={()=>run(async()=>download('procus-conflicts.json',await db.conflicts.toArray()))}>Download conflict copies</button>}
+    </section>
+    {db.uid&&<section className="detail-card"><h3>Sign out and data removal</h3>
       <p>Signing out keeps queued edits in this account’s local database.</p>
       <button onClick={()=>run(()=>account('signout'))}>Sign out</button>
       <button onClick={()=>setRemoveLocal(!removeLocal)}>Remove this account from this device</button>
@@ -48,22 +63,12 @@ export default function AccountPanel(){
       <button onClick={()=>run(async()=>{
         localStorage.setItem(removalMarker,db.uid!)
         await account('signout')
-      })}>Confirm local removal and sign out</button></>}</>:accountsEnabled?<>{emulator&&<p>Local Auth and Firestore emulators · demo-procus</p>}
-      <label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-      <label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
-      {(['signin','create','google','reset'] as const).map((action,i)=><button key={action} onClick={()=>run(()=>account(action))}>{['Sign in','Create account',emulator?'Use Google emulator identity':'Continue with Google','Reset password'][i]}</button>)}
-    </>:<p>Account sync is unavailable on this deployment. You can still export or import a local backup.</p>}
-    <p>Backups include this device’s downloaded records and conflict copies. Active timers, uploaded files and device permissions stay local.</p>
-    <button onClick={()=>run(async()=>download('procus-backup-v1.json',await exportBackup(db)))}>Export private backup</button>
-    <label>Import private backup<input type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0];if(file)void run(async()=>{
-      const count=await importBackup(db,JSON.parse(await file.text()));setMessage('Imported '+count+' records. Replaced versions are retained in conflict copies.')
-    })}}/></label>
-    {copies>0&&<button onClick={()=>run(async()=>download('procus-conflicts.json',await db.conflicts.toArray()))}>Download conflict copies</button>}
-    {db.uid&&<><button onClick={()=>setConfirm(!confirm)}>Erase account</button>{confirm&&<>
+      })}>Confirm local removal and sign out</button></>}
+      <button onClick={()=>setConfirm(!confirm)}>Erase account</button>{confirm&&<>
       <p>Erase all private records, queued work on this device and your account. An interrupted deletion can be resumed here.</p>
       <label>Confirm password for email accounts<input type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
       <button onClick={()=>run(async()=>{await (await import('./sync/account')).eraseAccount(password,setMessage)})}>Confirm permanent erasure</button>
-    </>}</>}
+    </>}</section>}
     {message&&<p role="status">{message}</p>}
   </fieldset>
 }

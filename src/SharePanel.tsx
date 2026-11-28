@@ -26,19 +26,19 @@ export default function SharePanel({look,config,home,audio,hash,close}:{look:Loo
   if(error)return <p role="alert">{error}</p>
   if(incoming){
     const setup=incoming,included=groups.filter(g=>g in setup.groups),before=project(included)
-    return <div className="share-panel"><h3>{setup.name}</h3><p>Review the selected settings. Timer presets apply to the next session.</p>
+    return <div className="share-panel"><div className="detail-card"><h3>{setup.name}</h3><p>Review what will change before you apply this setup. Timer presets apply to your next session.</p></div>
       {included.map(g=>{
         const previous=before.groups[g]!,next=setup.groups[g]!
         const fields=g==='sounds'?[...new Set([...Object.keys(previous),...Object.keys(next)])]:Object.keys(next)
-        return <section key={g}><h4>{g}</h4>{fields.length===0?<p>{g==='sounds'?'Empty mix':'No portable settings'}</p>:<dl>{fields.map(k=><div key={k}><dt>{k}</dt><dd>{String(previous[k]??'Off')} → {String(next[k]??'Off')}</dd></div>)}</dl>}</section>
+        return <section key={g} className="detail-card"><h4>{g}</h4>{fields.length===0?<p>{g==='sounds'?'Empty mix':'No portable settings'}</p>:<dl>{fields.map(k=><div key={k}><dt>{k}</dt><dd>{String(previous[k]??'Off')} → {String(next[k]??'Off')}</dd></div>)}</dl>}</section>
       })}
       {message&&<p role="status">{message}</p>}<button className="primary" onClick={()=>void applySetup(setup).then(close).catch(e=>setMessage(String(e)))}>Apply setup</button>
     </div>
   }
   return <div className="share-panel"><label>Setup name<select value={name} onChange={e=>{setName(e.target.value);setLink('')}}>{names.map(n=><option key={n}>{n}</option>)}</select></label>
-    <fieldset><legend>Include in link</legend>{groups.map(g=><label className="check" key={g}><input type="checkbox" checked={selected.includes(g)} onChange={()=>{setSelected(selected.includes(g)?selected.filter(x=>x!==g):[...selected,g]);setLink('')}}/>{g}</label>)}</fieldset>
+    <fieldset className="share-options"><legend>Include in link</legend>{groups.map(g=><label className="check" key={g}><input type="checkbox" checked={selected.includes(g)} onChange={()=>{setSelected(selected.includes(g)?selected.filter(x=>x!==g):[...selected,g]);setLink('')}}/>{g}</label>)}</fieldset>
     <p>Only built-in scenes, original music and selected preferences travel. Provider favorites and local uploads stay on this device.</p>
-    <button disabled={!selected.length} onClick={share}>Create setup link</button>
+    <button className="primary" disabled={!selected.length} onClick={share}>Create setup link</button>
     {link&&<><label>Portable link<input readOnly value={link} onFocus={e=>e.target.select()}/></label>
       <button onClick={async()=>{try{await navigator.clipboard.writeText(link);setMessage('Link copied.')}catch{setMessage('Select the link and copy it manually.')}}}>Copy link</button>
       {link.length>2000&&<button onClick={download}>Download setup file</button>}</>}
