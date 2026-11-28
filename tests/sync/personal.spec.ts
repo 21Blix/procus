@@ -13,14 +13,14 @@ async function device(browser:Browser){
   return page
 }
 async function panel(p:Page){
-  if(!await p.getByRole('dialog').count())await p.locator('.device').click()
+  if(!await p.getByRole('dialog').count()){await p.locator('.device').click();await p.getByRole('button',{name:'Account and data',exact:true}).click()}
 }
 async function login(p:Page,email:string,create=false){
   await panel(p)
   await p.getByLabel('Email',{exact:true}).fill(email)
   await p.getByLabel('Password',{exact:true}).fill(password)
   await p.getByRole('button',{name:create?'Create account':'Sign in',exact:true}).click()
-  await expect(p.locator('.device')).toContainText('Account',{timeout:20000})
+  await expect(p.locator('.device')).toHaveAttribute('title','Account workspace',{timeout:20000})
   await expect.poll(()=>status(p)).toMatch(/Synced|Sync pending|Quota limited|Erasure/)
 }
 async function status(p:Page){return p.evaluate(async()=>(await import('/test-harness.js')).sync?.status)}
@@ -61,9 +61,9 @@ test('owner isolation, receipt replay, simultaneous edits, offline deletion and 
   await a.evaluate(async()=>{const {db}=await import('/test-harness.js');await db.tasks.update('task-0',{title:'Remote title'});await db.tasks.delete('task-1')})
   await flush(a)
   await panel(b);await b.getByRole('button',{name:'Sign out',exact:true}).click()
-  await expect(b.locator('.device')).toContainText('Guest');expect(await size(b)).toBe(0)
+  await expect(b.locator('.device')).toHaveAttribute('title','Guest workspace');expect(await size(b)).toBe(0)
   await b.context().setOffline(false);await login(b,otherEmail);expect(await size(b)).toBe(0)
-  await panel(b);await b.getByRole('button',{name:'Sign out',exact:true}).click();await expect(b.locator('.device')).toContainText('Guest')
+  await panel(b);await b.getByRole('button',{name:'Sign out',exact:true}).click();await expect(b.locator('.device')).toHaveAttribute('title','Guest workspace')
   await login(b,email);await flush(b);await flush(b)
   await expect.poll(()=>a.evaluate(async()=>(await import('/test-harness.js')).db.tasks.get('task-0'))).toMatchObject({minutes:12,title:'Remote title'})
   expect(await size(b)).toBe(2)
@@ -72,7 +72,7 @@ test('owner isolation, receipt replay, simultaneous edits, offline deletion and 
   console.log('unchanged reopen',await counts(b));expect((await counts(b)).dataReads).toBe(0)
   await panel(b);await b.getByRole('button',{name:'Remove this account from this device'}).click()
   await b.getByRole('button',{name:'Confirm local removal and sign out'}).click()
-  await expect(b.locator('.device')).toContainText('Guest')
+  await expect(b.locator('.device')).toHaveAttribute('title','Guest workspace')
   expect(await b.evaluate(async uid=>(await indexedDB.databases()).some(d=>d.name==='procus.demo-procus.uid.'+uid),uid)).toBe(false)
 })
 test('paged bootstrap resumes after interruption and quota denial retains local changes',async({browser,request})=>{
@@ -101,7 +101,7 @@ test('paged bootstrap resumes after interruption and quota denial retains local 
   await b.evaluate(()=>sessionStorage.setItem('interrupt-page','1'))
   await panel(b);await b.getByLabel('Email',{exact:true}).fill(email);await b.getByLabel('Password',{exact:true}).fill(password)
   await b.getByRole('button',{name:'Sign in',exact:true}).click()
-  await expect(b.locator('.device')).toContainText('Account')
+  await expect(b.locator('.device')).toHaveAttribute('title','Account workspace')
   await expect.poll(()=>status(b)).toContain('Interrupted hydration')
   expect(await historySize(b)).toBe(128)
   await b.reload()
@@ -134,11 +134,11 @@ test('Google emulator identity and one listener across sibling tabs',async({brow
   const p=await device(browser);await panel(p)
   await p.getByLabel('Email',{exact:true}).fill(identity())
   await p.getByRole('button',{name:'Use Google emulator identity'}).click()
-  await expect(p.locator('.device')).toContainText('Account',{timeout:20000})
+  await expect(p.locator('.device')).toHaveAttribute('title','Account workspace',{timeout:20000})
   await expect.poll(()=>status(p)).toBe('Synced')
   expect(await p.evaluate(async()=>(await import('/test-harness.js')).firebase().auth.currentUser.providerData[0].providerId)).toBe('google.com')
   const sibling=await p.context().newPage();await sibling.goto(origin)
-  await expect(sibling.locator('.device')).toContainText('Account')
+  await expect(sibling.locator('.device')).toHaveAttribute('title','Account workspace')
   expect((await counts(p)).attaches+(await counts(sibling)).attaches).toBe(1)
   await p.close();await expect.poll(()=>counts(sibling)).toMatchObject({attaches:1})
 })
@@ -147,7 +147,7 @@ test('IndexedDB lease elects a replacement when Web Locks are unavailable',async
   await p.context().addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined}))
   await p.reload();await login(p,identity(),true)
   const sibling=await p.context().newPage();await sibling.goto(origin)
-  await expect(sibling.locator('.device')).toContainText('Account')
+  await expect(sibling.locator('.device')).toHaveAttribute('title','Account workspace')
   expect((await counts(sibling)).attaches).toBe(0)
   await p.close()
   await expect.poll(()=>counts(sibling),{timeout:16000}).toMatchObject({attaches:1})
@@ -192,7 +192,7 @@ test('portable backup, concurrent note variants, timer handoff and resumable era
   await a.reload();await panel(a);await a.getByRole('button',{name:'Erase account',exact:true}).click()
   await a.getByLabel('Confirm password for email accounts').fill(password)
   await a.getByRole('button',{name:'Confirm permanent erasure'}).click()
-  await expect(a.locator('.device')).toContainText('Guest',{timeout:25000})
+  await expect(a.locator('.device')).toHaveAttribute('title','Guest workspace',{timeout:25000})
   console.log('resumed erasure',await a.evaluate(()=>JSON.parse(sessionStorage.getItem('procus.last-erasure-counts')!)))
   for(const kind of ['data','receipts','handoffs','chunks']){
     const res=await request.get('http://127.0.0.1:8080/v1/projects/demo-procus/databases/(default)/documents/users/'+uid+'/'+kind,{headers:{Authorization:'Bearer owner'}})

@@ -1,4 +1,27 @@
 import {test,expect} from '@playwright/test'
+
+for(const width of [390,1440]){
+  test('opening Tasks keeps Focus running at '+width+'px',async({page},info)=>{
+    await page.setViewportSize({width,height:900})
+    await page.goto('/')
+    await page.getByRole('button',{name:'Start focus'}).click()
+    const tasks=page.getByRole('button',{name:'Tasks',exact:true})
+    await tasks.click()
+    const dialog=page.getByRole('dialog',{name:'Tasks'})
+    const input=dialog.getByRole('textbox',{name:'New priority'})
+    await input.fill('Read chapter 3')
+    await input.press('Enter')
+    const task=dialog.getByRole('listitem',{name:'Read chapter 3'})
+    await task.getByText('Actions for Read chapter 3').click()
+    await task.getByRole('button',{name:'Make current'}).click()
+    await expect(task).toContainText('Current priority')
+    await page.screenshot({path:info.outputPath('Focus-Tasks-'+width+'.png')})
+    await page.keyboard.press('Escape')
+    await expect(tasks).toBeFocused()
+    await expect(page.getByRole('button',{name:'Pause',exact:true})).toBeVisible()
+    await expect(page.getByRole('heading',{name:'Read chapter 3'})).toBeVisible()
+  })
+}
 test.beforeEach(async({context},info)=>{
   const unexpected:string[]=[]
   context.on('request',r=>{
@@ -84,7 +107,7 @@ test('offline guest completes two focus timers and a break, reloads and reopens 
   await expect(page.getByRole('button',{name:'Resume'})).toBeVisible()
   const paused=await page.getByRole('timer').textContent()
   await page.clock.fastForward(40000)
-  await page.getByRole('link',{name:'Ambient'}).click()
+  await page.getByRole('button',{name:/^Current scene:/}).click();await page.getByRole('link',{name:'Enter ambient view'}).click()
   await expect(page.getByRole('timer')).toHaveText(paused!)
   await page.getByRole('button',{name:'Resume'}).click()
   await expect(page.getByRole('button',{name:'Pause'})).toBeVisible()
@@ -109,7 +132,7 @@ test('offline guest completes two focus timers and a break, reloads and reopens 
   await dialog.getByRole('button',{name:'Done'}).click()
   await expect(dialog).toBeHidden()
   await page.reload()
-  await page.getByRole('button',{name:'History'}).click()
+  await page.getByRole('button',{name:'Stats',exact:true}).click();await page.getByRole('button',{name:'All session history'}).click()
   await page.getByRole('button',{name:/Draft introduction/}).click()
   await expect(dialog.locator('dd')).toHaveText(['02:00','01:00','2','0','1'])
   await dialog.getByRole('button',{name:'Continue'}).click()
@@ -127,7 +150,7 @@ for(const fallback of [false,true])test('two tabs serialize racing commands, Ind
   await Promise.all([page,peer].map(p=>p.getByRole('button',{name:'End session'}).evaluate(b=>(b as HTMLButtonElement).click())))
   for(const p of [page,peer])await expect(p.getByRole('heading',{name:'Session recap'})).toBeVisible()
   await peer.getByRole('button',{name:'Done'}).click()
-  await page.getByRole('button',{name:'History'}).click()
+  await page.getByRole('button',{name:'Stats',exact:true}).click();await page.getByRole('button',{name:'All session history'}).click()
   await expect(page.locator('.history-row')).toHaveCount(1)
 })
 test('workspace controls fit the six design viewports',async({page},info)=>{
@@ -135,7 +158,10 @@ test('workspace controls fit the six design viewports',async({page},info)=>{
   for(const [width,height] of [[360,740],[390,844],[768,1024],[1024,768],[1440,900],[640,360]]){
     await page.setViewportSize({width,height})
     for(const view of ['Home','Focus','Ambient']){
-      await page.getByRole('link',{name:view,exact:true}).click()
+      if(view==='Ambient'){
+        await page.getByRole('button',{name:/^Current scene:/}).click()
+        await page.getByRole('link',{name:'Enter ambient view'}).click()
+      }else await page.getByRole('link',{name:view,exact:true}).click()
       await expect(page.getByRole('region',{name:view+' workspace'})).toBeVisible()
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
       if(width===1440||width===360)await page.screenshot({path:info.outputPath(view+'-'+width+'.png')})
@@ -244,7 +270,7 @@ test('formatted notebook survives closing the tab offline, sanitized paste, clea
   await page.goto('/')
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true}))})
   await context.setOffline(true)
-  await page.getByRole('button',{name:'Notebook',exact:true}).click()
+  await page.getByRole('button',{name:'Notes',exact:true}).click()
   const editor=page.getByRole('textbox',{name:'Notebook text'})
   await editor.click();await page.getByRole('button',{name:'Bold',exact:true}).click()
   await page.keyboard.insertText('Café 👨‍👩‍👧‍👦 🇮🇳')
@@ -253,7 +279,7 @@ test('formatted notebook survives closing the tab offline, sanitized paste, clea
   await expect(page.getByRole('status')).toHaveText('Saved on this device')
   await page.close()
   const reopened=await context.newPage();await reopened.goto('/')
-  await reopened.getByRole('button',{name:'Notebook',exact:true}).click()
+  await reopened.getByRole('button',{name:'Notes',exact:true}).click()
   const text=reopened.getByRole('textbox',{name:'Notebook text'})
   await expect(text.locator('strong')).toContainText('🇮🇳')
   await reopened.getByRole('dialog').screenshot({path:test.info().outputPath('recovered-notebook.png')})
@@ -270,7 +296,7 @@ test('formatted notebook survives closing the tab offline, sanitized paste, clea
 
 test('competing notebook edits preserve the other tab as a recoverable version',async({context,page})=>{
   async function open(p:typeof page){
-    await p.goto('/');await p.getByRole('button',{name:'Notebook',exact:true}).click()
+    await p.goto('/');await p.getByRole('button',{name:'Notes',exact:true}).click()
     return p.getByRole('textbox',{name:'Notebook text'})
   }
   const body=await open(page)
@@ -332,6 +358,7 @@ test('task editing, drag reorder, duplication and final celebration',async({page
   await second.click();await expect(second).not.toBeChecked()
   await second.click();await expect(second).toBeChecked()
   await expect(page.getByText('All priorities complete')).toHaveCount(0)
+  await page.getByText('Task preferences',{exact:true}).click()
   await page.getByLabel('Celebrate the final task').click()
   await expect(page.getByLabel('Celebrate the final task')).not.toBeChecked()
   await add.fill('Later');await add.press('Enter')

@@ -18,9 +18,9 @@ function PercentSlider({label,value,save}:{label:string,value:number,save:(n:num
     const n=e.currentTarget.valueAsNumber;setDraft(n);save(n/100)
   }}/></label>
 }
-type Props={look:Look,view:View,model:Projection,scenes:Scene[],uploads:LocalScene[],caps:Capabilities,homeQuote:boolean,openTimer:()=>void,toggleQuote:()=>void,clear:()=>void}
-export default function AppearancePanel({look,view,model,scenes,uploads,caps,homeQuote,openTimer,toggleQuote,clear}:Props){
-  const [section,sectionTo]=useState<Section>(sections.includes(look.destination as Section)?look.destination as Section:look.last)
+type Props={look:Look,view:View,model:Projection,scenes:Scene[],uploads:LocalScene[],caps:Capabilities,homeQuote:boolean,openTimer:()=>void,toggleQuote:()=>void,clear:()=>void,initialSection?:Section}
+export default function AppearancePanel({look,view,model,scenes,uploads,caps,homeQuote,openTimer,toggleQuote,clear,initialSection}:Props){
+  const [section,sectionTo]=useState<Section>(initialSection??(sections.includes(look.destination as Section)?look.destination as Section:look.last))
   const [target,setTarget]=useState(view),[preview,setPreview]=useState(look.scene[view]),[filter,setFilter]=useState('All')
   const [sample,setSample]=useState(50),[sampleFace,setSampleFace]=useState(look.face)
   const [error,setError]=useState(''),[busy,setBusy]=useState(false)

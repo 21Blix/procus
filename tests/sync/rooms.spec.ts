@@ -10,14 +10,14 @@ async function device(browser:Browser){
   return p
 }
 async function login(p:Page){
-  await p.locator('.device').click()
+  {await p.locator('.device').click();await p.getByRole('button',{name:'Account and data',exact:true}).click()}
   await p.getByLabel('Email',{exact:true}).fill(crypto.randomUUID()+'@room.test')
   await p.getByLabel('Password',{exact:true}).fill('emulator-room-password')
   await button(p,'Create account').click()
-  await expect(p.locator('.device')).toContainText('Account')
+  await expect(p.locator('.device')).toHaveAttribute('title','Account workspace')
 }
 async function host(p:Page){
-  await login(p);await button(p,'Rooms').click()
+  await login(p);await button(p,'Your workspace').click();await button(p,'Rooms').click()
   await p.getByLabel('Room name').fill('Evening study')
   await button(p,'Create room').click()
   await expect(button(p,'Start room timer')).toBeEnabled({timeout:15000})
@@ -141,7 +141,7 @@ test('invite boundaries, leader takeover, missing host, expiry and independent s
   await button(sibling,'Return to solo').click()
   expect(await sibling.evaluate(async()=>(await (await import('/test-harness.js')).read()).active)).toBeTruthy()
   const returned=await hostContext.newPage();await returned.goto(origin)
-  await button(returned,'Rooms').click()
+  await button(returned,'Your workspace').click();await button(returned,'Rooms').click()
   await button(returned,'Clean up ended or expired room').click()
   await expect(returned.getByText('Closed invitation removed.')).toBeVisible()
   expect((await request.get(root+'/rooms/'+id,{headers:{Authorization:'Bearer owner'}})).status()).toBe(404)

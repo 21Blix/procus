@@ -24,7 +24,7 @@ export default function Tasks({tasks,w,history,now,startETA}:Props){
   function addForm(parent:string|null){
     return <form className="add-task" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget
       if(await run({kind:'add',parent,title:String(new FormData(f).get('title'))})){f.reset();setAdding(null)}
-    }}><input aria-label={parent?'New subtask':'New priority'} name="title" required placeholder={parent?'Subtask name':'Priority name'}/><button>Add</button></form>
+    }}><input aria-label={parent?'New subtask':'New priority'} name="title" required placeholder={parent?'Subtask name':'What would you like to work on?'}/><button>Add</button></form>
   }
   async function save(e:FormEvent<HTMLFormElement>,task:Task){
     e.preventDefault()
@@ -58,11 +58,11 @@ export default function Tasks({tasks,w,history,now,startETA}:Props){
       </li>
     })}</ul>
   }
-  return <><p>{tasks.filter(t=>!t.done).length} open · <strong>{total} min estimated</strong> · Finish at {new Date(now+total*60000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</p>
-    {addForm(null)}
+  return <>{addForm(null)}
+    {roots.length>0&&<p>{tasks.filter(t=>!t.done).length} open{total>0&&<> · <strong>{total} min estimated</strong> · Finish at {new Date(now+total*60000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</>}</p>}
     {currentTask&&!w.active&&<button className="primary" disabled={!estimate(currentTask,tasks)} onClick={startETA}>Start ETA · {estimate(currentTask,tasks)} min</button>}
     {list(null)}
-    <label className="check"><input type="checkbox" checked={w.celebrate!==false} onChange={e=>run({kind:'celebrate',enabled:e.target.checked})}/>Celebrate the final task</label>
+    <details><summary>Task preferences</summary><label className="check"><input type="checkbox" checked={w.celebrate!==false} onChange={e=>run({kind:'celebrate',enabled:e.target.checked})}/>Celebrate the final task</label></details>
     {celebration>0&&<p key={celebration} role="status" className="celebration" onAnimationEnd={e=>{if(e.target===e.currentTarget)setCelebration(0)}}>All priorities complete
       <span aria-hidden="true" className="confetti">{Array.from({length:16},(_,i)=><i key={i} style={{left:(i*6+2)+'%',background:colorsForConfetti[i%4],animationDelay:(i%5)*60+'ms'}}/>)}</span></p>}
     {error&&<p role="alert">{error}</p>}

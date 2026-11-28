@@ -17,6 +17,7 @@ import {armAudio,useCapabilities} from './capabilities'
 import {dayOf} from './ledger'
 import AudioPanel,{useWorkspaceAudio} from './AudioPanel'
 import SharePanel from './SharePanel'
+import WorkspaceIcon from './WorkspaceIcon'
 const AppearancePanel=lazy(()=>import('./AppearancePanel'))
 const AccountPanel=lazy(()=>import('./AccountPanel'))
 const RoomPanel=lazy(()=>import('./RoomPanel'))
@@ -33,14 +34,18 @@ const mmss=(ms:number,up=false)=>{
   const seconds=(up?Math.floor:Math.ceil)(Math.max(0,ms)/1000)
   return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
-function Modal({title,close,children}:{title:string,close:()=>void,children:React.ReactNode}){
+function Modal({title,close,children,layout='center'}:{title:string,close:()=>void,children:React.ReactNode,layout?:'center'|'tool'|'wide'|'workspace-menu'|'scene-menu'}){
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{
     const el=ref.current!,invoker=document.activeElement
     el.showModal()
     return()=>{el.close();if(invoker instanceof HTMLElement&&invoker.isConnected)invoker.focus({preventScroll:true})}
   },[])
-  return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close()}}>
+  useEffect(()=>{
+    const el=ref.current
+    if(el&&!el.contains(document.activeElement))el.querySelector('button')?.focus()
+  },[title])
+  return <dialog ref={ref} className={'panel panel--'+layout} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close()}}>
     <header><h2 id="dialog-title">{title}</h2><button aria-label="Close dialog" onClick={close}>×</button></header>{children}</dialog>
 }
 function studyPlan(goal:number|undefined,focus:number|undefined){
@@ -53,10 +58,12 @@ function studyPlan(goal:number|undefined,focus:number|undefined){
 function Editor({config,goal,active,close}:{config:Config,goal?:number,active:boolean,close:()=>void}){
   const [draft,set]=useState(config)
   const [target,setTarget]=useState(goal?.toString()??''),[error,setError]=useState('')
+  const lengths=Object.entries(draft.minutes)
   return <form onSubmit={async e=>{e.preventDefault();try{await saveTimerSettings(draft,target?Number(target):undefined);close()}catch(e){setError(String(e))}}}>
-    {active&&<p>Duration changes apply to your next new session.</p>}
+    {active&&<p>These settings apply the next time you start a session.</p>}
     <label>Timer mode<select value={draft.mode} onChange={e=>set({...preset(e.target.value as Mode),priority:draft.priority})}>{Object.keys(defaults).filter(m=>m!=='ETA').map(m=><option key={m}>{m}</option>)}</select></label>
-    {Object.entries(draft.minutes).map(([name,value])=><label key={name}>{name} minutes<input type="number" min="1" max="1440" step="1" required value={value||''} onChange={e=>set({...draft,minutes:{...draft.minutes,[name]:Number(e.target.value)}})}/></label>)}
+    <p className="timer-plan-summary">{draft.mode==='Stopwatch'?'Count up until you end the session.':lengths.every(([,minutes])=>minutes>0)&&lengths.map(([name,minutes])=>name+' '+minutes+' min').join(' · ')}</p>
+    {lengths.map(([name,value])=><label key={name}>{name} minutes<input type="number" min="1" max="1440" step="1" required value={value||''} onChange={e=>set({...draft,minutes:{...draft.minutes,[name]:Number(e.target.value)}})}/></label>)}
     {draft.mode!=='Stopwatch'&&<label className="check"><input type="checkbox" checked={draft.auto} onChange={e=>set({...draft,auto:e.target.checked})}/>{draft.mode==='Countdown'?'Repeat countdown':'Start next phase automatically'}</label>}
     <label>Study goal in minutes (optional)<input type="number" min="1" max={Number.MAX_SAFE_INTEGER} step="1" value={target} onChange={e=>setTarget(e.target.value)}/></label>
     <output aria-live="polite">{studyPlan(Number(target),draft.minutes.Focus)}</output>
@@ -107,9 +114,9 @@ function App(){
   const goFocus=()=>{location.hash='focus'}
   const play=()=>{if(active)void send(active.anchor===null?'resume':'pause');else{void send('start',config);goFocus()}}
   const playLabel=active?(active.anchor!==null?'Pause':active.idle===null?'Resume':'Start phase'):'Start focus'
-  const recapId=panel.startsWith('recap/')?panel.slice(6):w.recap
+  const recapId=panel.startsWith('recap/')?panel.slice(6):panel===''?w.recap:undefined
   const recap=history.find(s=>s.id===recapId)
-  const close=()=>{setPanel('');if(setupHash||invite!==null){window.history.replaceState(null,'',location.pathname+location.search);setSetupHash('');setInvite(null)}else if(panel!=='rooms'&&w.recap)void send('done')}
+  const close=()=>{setPanel('');if(setupHash||invite!==null){window.history.replaceState(null,'',location.pathname+location.search);setSetupHash('');setInvite(null)}else if(!panel&&w.recap)void send('done')}
   const date=new Date(now), hour=date.getHours()
   const metrics=recap?totals(recap):null
   const zone=w.zone??history.at(-1)?.zone??Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -138,7 +145,7 @@ function App(){
     <Backdrop key={scene.id} scene={scene} upload={uploads.find(s=>s.id===scene.id)} motion={look.animate&&caps.visible&&!caps.reduced} opacity={look.opacities[scene.id]??1}/>
     <div className="scene-scrim" aria-hidden="true"/>
     <header className="mast"><div className="brand"><img src="./mark.svg" alt=""/>procus</div>
-    <button className="device" onClick={()=>setPanel('account')}><i/>{db.uid?'Account':'Guest'} <span className="workspace-word">workspace</span> <span>·</span> {caps.online?(db.uid?accountStatus.split(' · ')[0]:'Local'):'Offline'}</button></header>
+    <button className="device profile-trigger" aria-label="Your workspace" title={db.uid?'Account workspace':'Guest workspace'} aria-haspopup="dialog" onClick={()=>setPanel('workspace')}><WorkspaceIcon name="Account"/></button></header>
     {((view==='Home'&&quote)||(view==='Focus'&&look.quoteFocus))&&<aside className="quote">“{quoteFor(look.quoteGroup,dayOf(now,zone))}”</aside>}
     <section className="center" aria-label={view+' workspace'}>
     {view==='Home'?<>
@@ -162,15 +169,28 @@ function App(){
     </section>
     {look.streak&&<small className="dashboard-streak">{dayStreak} day streak</small>}
     {feedback&&!recap&&<p role="status" className="focus-finished">{feedback}</p>}
-    <footer><div className="scene"><div className="eyebrow">Current scene</div><strong>{scene.name}</strong>{!assigned&&<small> · Missing local scene. Replace in Settings.</small>}</div>
-      <div className="dock">{['Tasks','Audio','Notebook','Stats','History','Share setup','Rooms','Help','Settings'].map(name=><button key={name} onClick={()=>setPanel(name==='Settings'?'appearance':name.toLowerCase())}>{name}</button>)}</div>
-      <nav aria-label="Workspace view">{views.map((v,i)=><a key={v} href={'#'+v.toLowerCase()} aria-current={view===v?'page':undefined}><span aria-hidden="true">{['⌂','◎','≈'][i]}</span>{v}</a>)}</nav>
+    <footer className="workspace-footer">
+      <button className="scene" aria-label={'Current scene: '+scene.name} aria-haspopup="dialog" onClick={()=>setPanel('scene')}><strong>{scene.name}</strong>{!assigned&&<small>Using a fallback scene</small>}</button>
+      <nav className="workspace-dock" aria-label="Workspace">
+        {(['Home','Focus'] as const).map(name=><a key={name} href={'#'+name.toLowerCase()} aria-current={view===name?'page':undefined} aria-label={name} title={name}><WorkspaceIcon name={name}/><span aria-hidden="true">{name}</span></a>)}
+        {([['Tasks','tasks'],['Audio','audio'],['Notes','notebook'],['Stats','stats']] as const).map(([name,id])=><button key={id} aria-label={name} aria-haspopup="dialog" aria-expanded={panel===id} title={name} onClick={()=>setPanel(id)}><WorkspaceIcon name={name}/><span aria-hidden="true">{name}</span></button>)}
+      </nav>
     </footer>
     {(error||appearanceError)&&<div className="error" role="alert">{error||appearanceError} <button onClick={()=>location.reload()}>Retry</button></div>}
     {setupHash||panel==='share setup'?<Modal title="Share setup" close={close}>{ready&&lookReady&&audio.hydrated?<SharePanel key={setupHash} hash={setupHash} config={w.config} home={quote} look={look} audio={audio.audio} close={close}/>:<p>{audio.error||appearanceError||error||'Loading local settings…'}</p>}</Modal>
     :invite!==null||panel==='rooms'?<Modal title="Rooms" close={close}><Suspense fallback={<p>Opening rooms…</p>}><RoomPanel key={invite} invite={invite} close={close}/></Suspense></Modal>
+    :panel==='workspace'?<Modal title="Your workspace" close={close} layout="workspace-menu">
+      <p>{db.uid?'Signed in':'Guest workspace'} · {caps.online?(db.uid?accountStatus.split(' · ')[0]:'Saved on this device'):'Offline'}</p>
+      <div className="panel-menu">
+        {([['Account and data','account'],['Appearance','appearance'],['Rooms','rooms'],['Share setup','share setup'],['Help','help']] as const).map(([label,id])=><button key={id} onClick={()=>setPanel(id)}>{label}</button>)}
+      </div>
+    </Modal>
+    :panel==='scene'?<Modal title={scene.name} close={close} layout="scene-menu"><div className="panel-menu">
+      <button onClick={()=>setPanel('scenes')}>Change scene</button>
+      <a href="#ambient" onClick={close}>Enter ambient view</a>
+    </div></Modal>
     :panel==='account'?<Modal title="Account and data" close={close}><Suspense fallback={<p>Opening account settings…</p>}><AccountPanel/></Suspense></Modal>
-    :panel==='audio'?<Modal title="Audio" close={close}><AudioPanel controls={audio} online={caps.online}/></Modal>
+    :panel==='audio'?<Modal title="Audio" close={close} layout="tool"><AudioPanel controls={audio} online={caps.online}/></Modal>
     :recap&&metrics?<Modal title="Session recap" close={close}>
       <p>{recap.config.mode} · {new Date(recap.started).toLocaleString()}</p>
       {feedback&&w.recap===recap.id&&<p role="status" className="focus-finished">{feedback}</p>}
@@ -179,15 +199,15 @@ function App(){
       <p>Saved on this device</p><div className="actions">{!active&&<button className="primary" onClick={()=>{setPanel('');goFocus();void send('start',continueConfig)}}>Continue</button>}<button onClick={close}>Done</button></div>
     </Modal>:panel==='settings'?<Modal title="Timer settings" close={close}><Editor config={w.config} goal={w.studyGoalMinutes} active={!!active} close={close}/></Modal>
     :caps.mini?<Modal title="Narrow timer" close={()=>caps.setMini(false)}><p>{phase}{look.pipTask&&config.priority?' · '+config.priority:''}</p><div style={typeStyle(look)}><TimerDisplay model={model} style="Digits"/></div><button onClick={play}>{playLabel}</button></Modal>
-    :panel==='appearance'?<Modal title="Workspace settings" close={close}><Suspense fallback={<p>Loading settings…</p>}><AppearancePanel view={view} model={model} look={look} scenes={scenes} uploads={uploads} caps={caps} homeQuote={quote} openTimer={()=>setPanel('settings')} toggleQuote={()=>void send('quote')} clear={()=>{close();setClear(true)}}/></Suspense></Modal>
+    :panel==='appearance'||panel==='scenes'?<Modal title="Appearance" close={close} layout="wide"><Suspense fallback={<p>Loading settings…</p>}><AppearancePanel initialSection={panel==='scenes'?'Scenes':undefined} view={view} model={model} look={look} scenes={scenes} uploads={uploads} caps={caps} homeQuote={quote} openTimer={()=>setPanel('settings')} toggleQuote={()=>void send('quote')} clear={()=>{close();setClear(true)}}/></Suspense></Modal>
     :panel==='history'?<Modal title="Session history" close={close}>{history.length?history.map(s=><button className="history-row" key={s.id} onClick={()=>setPanel('recap/'+s.id)}>{s.config.priority||s.config.mode}<small>{new Date(s.started).toLocaleString()} · {mmss(totals(s).work,true)} focus</small></button>):<p>Your completed sessions will appear here.</p>}</Modal>
-    :['tasks','notebook','stats'].includes(panel)?<Modal title={{tasks:'Priorities',notebook:'Notebook',stats:'Statistics'}[panel]!} close={close}>
-      <Suspense fallback={<p>Loading local workspace…</p>}>{!ready?<p>Loading local history…</p>:panel==='tasks'?<Tasks tasks={tasks} w={w} history={history} now={now} startETA={()=>{void send('start',preset('ETA'));close();goFocus()}}/>:panel==='notebook'?<Notebook/>:<>{db.uid&&accountStatus!=='Synced'&&<p role="status">Showing downloaded history · {accountStatus}</p>}<Stats ledger={ledger} open={openRecap}/></>}</Suspense></Modal>
-    :panel==='help'?<Modal title="Workspace help" close={close}>
-      <p>Start from Home, or open Focus to choose a mode and priority. Reset saves partial time and prepares a fresh segment. Between phases, the session closes after 20 minutes of inactivity.</p>
-      <h3>Keyboard</h3><p>Use Tab and Shift+Tab to move, Enter or Space to activate buttons, and Escape to close panels.</p>
-      <label className="check"><input type="checkbox" checked={quote} onChange={()=>send('quote')}/>Show Home quote</label>
-      <h3>Local workspace</h3><button onClick={()=>setPanel('account')}>Account and data</button><p>{accountsEnabled?'Sign in to sync your workspace or host an invite-only room.':'Guest work is saved on this device.'}</p>
+    :['tasks','notebook','stats'].includes(panel)?<Modal title={{tasks:'Tasks',notebook:'Notes',stats:'Stats'}[panel]!} close={close} layout={panel==='stats'?'wide':'tool'}>
+      <Suspense fallback={<p>Loading local workspace…</p>}>{!ready?<p>Loading local history…</p>:panel==='tasks'?<Tasks tasks={tasks} w={w} history={history} now={now} startETA={()=>{void send('start',preset('ETA'));close();goFocus()}}/>:panel==='notebook'?<Notebook/>:<>{db.uid&&accountStatus!=='Synced'&&<p role="status">Showing downloaded history · {accountStatus}</p>}<Stats ledger={ledger} open={openRecap}/><button onClick={()=>setPanel('history')}>All session history</button></>}</Suspense></Modal>
+    :panel==='help'?<Modal title="How can we help?" close={close}>
+      <details><summary>How do I start a session?</summary><p>Choose Start focus on Home. Open Timer settings to pick a mode and duration.</p></details>
+      <details><summary>What happens when I reset the timer?</summary><p>Reset saves the time you already spent and prepares a fresh segment. Between phases, the session closes after 20 minutes of inactivity.</p></details>
+      <details><summary>Where is my work saved?</summary><p>Guest work is saved on this device. {accountsEnabled&&'Sign in from Account and data to sync your workspace.'}</p></details>
+      <details><summary>How do I use the keyboard?</summary><p>Use Tab and Shift+Tab to move, Enter or Space to activate buttons, and Escape to close panels.</p></details>
       <p>Stillwater Basin and the Procus mark are original CC0 artwork. DM Sans and Space Mono use the SIL Open Font License.</p>
       <div className="links"><a href="./provenance.json" target="_blank" rel="noreferrer">Asset credits</a><a href="https://github.com/21Blix/procus/issues" target="_blank" rel="noreferrer">Feedback</a><a href="https://github.com/21Blix/procus/releases" target="_blank" rel="noreferrer">Releases</a></div>
     </Modal>:null}
